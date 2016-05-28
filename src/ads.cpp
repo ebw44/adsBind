@@ -1,15 +1,6 @@
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
+#include "ads.h"
 
-// #include "stdafx.h"
-// #include <conio.h>
 #include <iostream>
-// #include <string>
-#include <windows.h>
-
-// ADS headers
-#include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
-#include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
 
 void DLLVersion()
@@ -25,26 +16,58 @@ void DLLVersion()
   std::cout.flush();
 }
 
-void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short port = 851)
-{
-    long                  nErr, nPort; 
-    char                  *pchSymbols = NULL; 
-    UINT                  uiIndex; 
+AmsAddr getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
     AmsAddr               Addr;
-    PAmsAddr              pAddr = &Addr; 
-    AdsSymbolUploadInfo   tAdsSymbolUploadInfo; 
-    PAdsSymbolEntry       pAdsSymbolEntry; 
+    PAmsAddr              pAddr = &Addr;
 
-    // Open communication port on the ADS router
-    nPort = AdsPortOpen();
-    
-    // Setup the AmsAddr from parameters 
+    // Setup the AmsAddr from parameters
     int i = 0;
     for (auto item : address) {
         pAddr->netId.b[i++] = item;
     }
     pAddr->port = port;
 
+    return Addr;
+}
+
+unsigned short status(AmsAddr addr)
+{
+	unsigned short   nAdsState;
+	USHORT        nDeviceState;
+	long  	 nErr, nPort;
+	PAmsAddr   pAddr = &addr;
+
+	// Open communication port on the ADS router
+	nPort = AdsPortOpen();
+	nErr = AdsSyncReadStateReq(pAddr, &nAdsState, &nDeviceState);
+	if (nErr)
+		std::cerr << "Error: AdsSyncReadStateReq: " << nErr << '\n';
+	else
+	{
+		std::cout << "AdsState: " << nAdsState << '\n';
+		std::cout << "DeviceState: " << nDeviceState << '\n';
+	}
+	std::cout.flush();
+
+	// Close communication port
+	nErr = AdsPortClose();
+	if (nErr) std::cerr << "Error: AdsPortClose: " << nErr << '\n';
+	return nAdsState;
+}
+
+void variablesDeclaration(AmsAddr addr)
+{
+    long                  nErr, nPort; 
+    char                  *pchSymbols = NULL; 
+    UINT                  uiIndex; 
+//    AmsAddr               Addr;
+    PAmsAddr              pAddr = &addr;
+    AdsSymbolUploadInfo   tAdsSymbolUploadInfo; 
+    PAdsSymbolEntry       pAdsSymbolEntry; 
+
+    // Open communication port on the ADS router
+    nPort = AdsPortOpen();
+    
     // Read the length of the variable declaration
     nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
     if (nErr) {
@@ -63,7 +86,7 @@ void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short
     
     // Output information about the PLC variables 
     pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols; 
-    for (uiIndex = 0; uiIndex < 10; uiIndex++)
+    for (uiIndex = 0; uiIndex < 2; uiIndex++)
     // for (uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
     { 
     std::cout << PADSSYMBOLNAME(pAdsSymbolEntry) << "\t\t" 
@@ -84,18 +107,25 @@ void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short
     if (pchSymbols) delete(pchSymbols);
 }
 
-
-int test(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
-    // DLLVersion();
-    int index = 0;
-    for (auto item : address) {
-        std::cout << "list item " << index << ": " << std::to_string(item) << std::endl;
-    }
-    variablesDeclaration(address, port);
-	return port;
+unsigned short status(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
+	AmsAddr addr = getAmsAddr(address, port);
+	return status(addr);
 }
 
-namespace py = pybind11;
+void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
+	AmsAddr addr = getAmsAddr(address, port);
+	variablesDeclaration(addr);
+}
+
+int test(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
+    for (auto item : address) {
+        std::cout << std::to_string(item) << "." ;
+    }
+    std::cout << std::endl;
+    AmsAddr addr = getAmsAddr(address, port);
+    return status(addr);;
+}
+
 
 PYBIND11_PLUGIN(ads) {
     py::module m("ads", R"pbdoc(
@@ -110,11 +140,27 @@ PYBIND11_PLUGIN(ads) {
            test
     )pbdoc");
 
+    py::class_<AdsVariable>(m, "AdsVariable")
+        .def(py::init<const std::string &>())
+        .def("setName", &AdsVariable::setName)
+        .def("getName", &AdsVariable::getName);
+        
+        
     m.def("DLLVersion", &DLLVersion, R"pbdoc(
         Get DLL version
          )pbdoc");
+
+    m.def("status",
+    		(unsigned short (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &status,
+    		R"pbdoc(
+        Return the status of the PLC
+
+         )pbdoc",
+         py::arg("address"), py::arg("port") = 851);
          
-    m.def("variablesDeclaration", &test, R"pbdoc(
+    m.def("variablesDeclaration",
+    		(void (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration,
+    		R"pbdoc(
         Get the list of variable in the PLC
 
          )pbdoc",
