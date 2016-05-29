@@ -18,9 +18,12 @@ class AdsVariable {
         AdsVariable(const std::string &name) : name(name) { }
         void setName(const std::string &name_) { name = name_; }
         const std::string &getName() const { return name; }
-
+        double value() const;
 
     private:
         std::string name;
+        AmsAddr addr;
+
+
 };
 

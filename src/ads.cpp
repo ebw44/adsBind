@@ -55,12 +55,12 @@ unsigned short status(AmsAddr addr)
 	return nAdsState;
 }
 
+
 void variablesDeclaration(AmsAddr addr)
 {
     long                  nErr, nPort; 
     char                  *pchSymbols = NULL; 
     UINT                  uiIndex; 
-//    AmsAddr               Addr;
     PAmsAddr              pAddr = &addr;
     AdsSymbolUploadInfo   tAdsSymbolUploadInfo; 
     PAdsSymbolEntry       pAdsSymbolEntry; 
@@ -86,16 +86,20 @@ void variablesDeclaration(AmsAddr addr)
     
     // Output information about the PLC variables 
     pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols; 
-    for (uiIndex = 0; uiIndex < 2; uiIndex++)
+    for (uiIndex = 0; uiIndex < 30; uiIndex++)
     // for (uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
     { 
-    std::cout << PADSSYMBOLNAME(pAdsSymbolEntry) << "\t\t" 
+    	std::cout << PADSSYMBOLNAME(pAdsSymbolEntry) << "\t\t"
             << pAdsSymbolEntry->iGroup << '\t' 
             << pAdsSymbolEntry->iOffs << '\t' 
             << pAdsSymbolEntry->size << '\t' 
             << PADSSYMBOLTYPE(pAdsSymbolEntry) << '\t' 
-            << PADSSYMBOLCOMMENT(pAdsSymbolEntry) << '\n'; 
-    pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
+            << PADSSYMBOLCOMMENT(pAdsSymbolEntry) << '\n';
+//		if (pAdsSymbolEntry->size == 2) {
+//			value(addr, PADSSYMBOLNAME(pAdsSymbolEntry));
+//			std::cout << '\n';
+//		}
+		pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
     }
     std::cout.flush();
 
@@ -107,6 +111,40 @@ void variablesDeclaration(AmsAddr addr)
     if (pchSymbols) delete(pchSymbols);
 }
 
+
+void value(AmsAddr addr, std::string &szVar2, unsigned long dataLength, void* data)
+{
+	long      nErr, nPort;
+	PAmsAddr  pAddr = &addr;
+	ULONG     lHdlVar;
+
+	// Open communication port on the ADS router
+	nPort = AdsPortOpen();
+
+	// Get the handle of the PLC-variable
+	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar2.size(), &(szVar2.front()));
+	if (nErr) {
+		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
+		return;
+	}
+
+	// Read the value of a PLC-variable, via handle
+	nErr = AdsSyncReadReq( pAddr, ADSIGRP_SYM_VALBYHND, lHdlVar, dataLength, data );
+	if (nErr) {
+		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		return;
+	}
+
+	// Release the handle of the PLC-variable
+	nErr = AdsSyncWriteReq(pAddr, ADSIGRP_SYM_RELEASEHND, 0, sizeof(lHdlVar), &lHdlVar);
+	if (nErr) std::cerr << "Error: AdsSyncWriteReq: " << nErr << '\n';
+
+	// Close the communication port
+	nErr = AdsPortClose();
+	if (nErr) std::cerr << "Error: AdsPortClose: " << nErr << '\n';
+}
+
+
 unsigned short status(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
 	AmsAddr addr = getAmsAddr(address, port);
 	return status(addr);
@@ -117,15 +155,21 @@ void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short
 	variablesDeclaration(addr);
 }
 
-int test(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
-    for (auto item : address) {
-        std::cout << std::to_string(item) << "." ;
-    }
-    std::cout << std::endl;
+
+double test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
     AmsAddr addr = getAmsAddr(address, port);
-    return status(addr);;
+
+	uint16_t   data;
+    value(addr, varName, 2, &data);
+    std::cout << varName << " : " << data << std::endl;
+    return data;
 }
 
+
+//AdsVariable::value()
+//{
+//
+//}
 
 PYBIND11_PLUGIN(ads) {
     py::module m("ads", R"pbdoc(
@@ -171,7 +215,7 @@ PYBIND11_PLUGIN(ads) {
 
         Some other explanation about the subtract function.
          )pbdoc",
-         py::arg("address"), py::arg("port") = 851);
+         py::arg("address"), py::arg("port"), py::arg("varName"));
 
     return m.ptr();
 }

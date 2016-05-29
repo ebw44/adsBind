@@ -1,7 +1,22 @@
 import ads
+import time
 
-addr =  [192, 168, 100, 49, 1, 1]
+addr =  [192, 168, 100, 49, 1, 1]   # simu
+# addr =  [192, 168, 100, 109, 1, 1]     # davy
+addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff
 port = 851
 
-res = ads.test(addr, port)
+ads.status(addr, port)
+
+res = ads.test(addr, port, "GreenVaribles.A1_Control.SystemTime.Outputs.CurrentTime.wSecond")
 print res
+res = ads.test(addr, port, "GreenVaribles.ToGombocPortSlider")
+res = ads.test(addr, port, "GreenVaribles.ToGombocStbdSlider")
+
+# t0 = time.time()
+# for i in range(2):
+#     res = ads.test(addr, port)
+# #     print res
+#     print time.time() - t0
+#     time.sleep(0.5)
+# ads.variablesDeclaration(addr, port)

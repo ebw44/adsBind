@@ -1,2 +1,11 @@
 build/
 *.pyd
+
+# Visual studio code
+.vscode/
+
+# Eclipse
+.cproject
+.pydevproject
+.settings/
+spec.i
