@@ -15,15 +15,25 @@ namespace py = pybind11;
 
 class AdsVariable {
     public:
-        AdsVariable(const std::string &name) : name(name) { }
-        void setName(const std::string &name_) { name = name_; }
-        const std::string &getName() const { return name; }
+        AdsVariable(const std::string &name) : name_(name) { }
+        AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry);
+        const std::string &name()        const { return name_; }
+        bool  			  isPersistent()	   {return flags_ & ADSSYMBOLFLAG_PERSISTENT;}
+        const std::string &comment()	 const { return comment_; }
+        const std::string &type()   	 const { return type_; }
+
         double value() const;
 
     private:
-        std::string name;
-        AmsAddr addr;
-
+        AmsAddr                 addr_;
+        std::string				name_;
+    	unsigned	long		iGroup_;			// indexGroup of symbol: input, output etc.
+    	unsigned	long		iOffs_;			// indexOffset of symbol
+    	unsigned	long		size_;			// size of symbol ( in bytes, 0 = bit )
+    	unsigned	long		dataType_;		// adsDataType of symbol
+    	std::string				type_;
+    	unsigned	long		flags_;			// see above
+    	std::string				comment_;
 
 };
 

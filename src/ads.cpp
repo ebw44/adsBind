@@ -1,6 +1,7 @@
 #include "ads.h"
 
 #include <iostream>
+#include <iomanip>
 
 
 void DLLVersion()
@@ -56,14 +57,15 @@ unsigned short status(AmsAddr addr)
 }
 
 
-void variablesDeclaration(AmsAddr addr)
+std::vector<AdsVariable> variablesDeclaration(AmsAddr addr)
 {
     long                  nErr, nPort; 
     char                  *pchSymbols = NULL; 
-    UINT                  uiIndex; 
+    uint16_t              uiIndex;
     PAmsAddr              pAddr = &addr;
     AdsSymbolUploadInfo   tAdsSymbolUploadInfo; 
     PAdsSymbolEntry       pAdsSymbolEntry; 
+    std::vector<AdsVariable>  	res;
 
     // Open communication port on the ADS router
     nPort = AdsPortOpen();
@@ -72,7 +74,7 @@ void variablesDeclaration(AmsAddr addr)
     nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
     if (nErr) {
         std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
-        return;
+        return res;
     } 
     pchSymbols = new char[tAdsSymbolUploadInfo.nSymSize]; 
     assert(pchSymbols); 
@@ -81,27 +83,17 @@ void variablesDeclaration(AmsAddr addr)
     nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, pchSymbols); 
     if (nErr) {    
         std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
-        return; 
+        return res;
     }
     
-    // Output information about the PLC variables 
-    pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols; 
-    for (uiIndex = 0; uiIndex < 30; uiIndex++)
-    // for (uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
-    { 
-    	std::cout << PADSSYMBOLNAME(pAdsSymbolEntry) << "\t\t"
-            << pAdsSymbolEntry->iGroup << '\t' 
-            << pAdsSymbolEntry->iOffs << '\t' 
-            << pAdsSymbolEntry->size << '\t' 
-            << PADSSYMBOLTYPE(pAdsSymbolEntry) << '\t' 
-            << PADSSYMBOLCOMMENT(pAdsSymbolEntry) << '\n';
-//		if (pAdsSymbolEntry->size == 2) {
-//			value(addr, PADSSYMBOLNAME(pAdsSymbolEntry));
-//			std::cout << '\n';
-//		}
-		pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
-    }
-    std::cout.flush();
+    // Output information about the PLC variables
+    res.reserve(tAdsSymbolUploadInfo.nSymbols);
+    pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols;
+    for (uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
+    {
+    	res.emplace_back(addr, pAdsSymbolEntry);
+    pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
+	}
 
     // Close communication port
     nErr = AdsPortClose(); 
@@ -109,10 +101,12 @@ void variablesDeclaration(AmsAddr addr)
 
     // Release memory
     if (pchSymbols) delete(pchSymbols);
+
+    return res;
 }
 
 
-void value(AmsAddr addr, std::string &szVar2, unsigned long dataLength, void* data)
+void getValue(AmsAddr addr, std::string &szVar2, unsigned long dataLength, void* data)
 {
 	long      nErr, nPort;
 	PAmsAddr  pAddr = &addr;
@@ -156,21 +150,111 @@ void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short
 }
 
 
-double test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
+std::vector<AdsVariable> test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
     AmsAddr addr = getAmsAddr(address, port);
 
+    auto vars = variablesDeclaration(addr);
+//    for (auto var : vars) {
+//    	std::cout << var.name() << std::endl;
+//    }
+
 	uint16_t   data;
-    value(addr, varName, 2, &data);
-    std::cout << varName << " : " << data << std::endl;
-    return data;
+    getValue(addr, varName, 2, &data);
+//    std::cout << varName << " : " << data << std::endl;
+    return vars;
 }
 
 
-//AdsVariable::value()
-//{
-//
-//}
+AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry) :
+		addr_(addr),
+		name_(PADSSYMBOLNAME(pAdsSymbolEntry)),
+		iGroup_(pAdsSymbolEntry->iGroup),
+        iOffs_(pAdsSymbolEntry->iOffs),
+        size_(pAdsSymbolEntry->size),
+		type_(std::string(PADSSYMBOLTYPE(pAdsSymbolEntry))),
+		flags_(pAdsSymbolEntry->flags),
+        comment_(PADSSYMBOLCOMMENT(pAdsSymbolEntry))
+{
+//	TODO: Initialize dataType_
+//	std::cout << name_ << '\t' << PADSSYMBOLTYPE(pAdsSymbolEntry) << std::endl;
+}
 
+double AdsVariable::value() const
+{
+	double res = 0.0;
+
+	std::string  	 name(name_);
+//	AmsAddr			 addr(addr_);
+	if (type_ == "REAL") {
+		float data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "LREAL") {
+		double data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "BOOL") {
+		bool data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "SINT") {
+		int8_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "INT") {
+		int16_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "DINT") {
+		int32_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "LINT") {
+		int64_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "USINT" || type_ == "BYTE") {
+		uint8_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "UINT" || type_ == "WORD") {
+		uint16_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "UDINT" || type_ == "DWORD") {
+		uint32_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_ == "ULINT") {
+		uint64_t data;
+		assert(size_ == sizeof(data));
+		getValue(addr_, name, size_, &data);
+		res = double(data);
+	} else if (type_.substr(0,5) == "ARRAY") {
+		res = 68.0;
+	} else {
+		std::cout << "Type " << type_ << " for '" << name_ << "' cannot get value." << std::endl;
+		res = 69.0;
+	}
+
+
+	return res;
+}
+
+
+
+
+// Python binding
 PYBIND11_PLUGIN(ads) {
     py::module m("ads", R"pbdoc(
         Pybind11 example plugin
@@ -186,8 +270,11 @@ PYBIND11_PLUGIN(ads) {
 
     py::class_<AdsVariable>(m, "AdsVariable")
         .def(py::init<const std::string &>())
-        .def("setName", &AdsVariable::setName)
-        .def("getName", &AdsVariable::getName);
+        .def("name", &AdsVariable::name)
+        .def("comment", &AdsVariable::comment)
+        .def("type", &AdsVariable::type)
+    	.def("isPersistent", &AdsVariable::isPersistent)
+        .def("value", &AdsVariable::value);
         
         
     m.def("DLLVersion", &DLLVersion, R"pbdoc(
