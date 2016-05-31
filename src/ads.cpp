@@ -34,9 +34,9 @@ AmsAddr getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port =
 unsigned short status(AmsAddr addr)
 {
 	unsigned short   nAdsState;
-	USHORT        nDeviceState;
-	long  	 nErr, nPort;
-	PAmsAddr   pAddr = &addr;
+	unsigned short   nDeviceState;
+	long  	 		 nErr, nPort;
+	PAmsAddr   		 pAddr = &addr;
 
 	// Open communication port on the ADS router
 	nPort = AdsPortOpen();
@@ -106,17 +106,17 @@ std::vector<AdsVariable> variablesDeclaration(AmsAddr addr)
 }
 
 
-void getValue(AmsAddr addr, std::string &szVar2, unsigned long dataLength, void* data)
+void getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
 {
-	long      nErr, nPort;
-	PAmsAddr  pAddr = &addr;
-	ULONG     lHdlVar;
+	long    			  nErr, nPort;
+	PAmsAddr 			  pAddr = &addr;
+	unsigned long int     lHdlVar;
 
 	// Open communication port on the ADS router
 	nPort = AdsPortOpen();
 
 	// Get the handle of the PLC-variable
-	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar2.size(), &(szVar2.front()));
+	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar.size(), &(szVar.front()));
 	if (nErr) {
 		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
 		return;
@@ -144,24 +144,26 @@ unsigned short status(const std::array<uint8_t, 6>  &address, unsigned short por
 	return status(addr);
 }
 
-void variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
+std::vector<AdsVariable> variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
 	AmsAddr addr = getAmsAddr(address, port);
-	variablesDeclaration(addr);
+	return variablesDeclaration(addr);
 }
 
 
-std::vector<AdsVariable> test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
+py::bytes getValue(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName, unsigned long dataLength)
+{
+	AmsAddr addr = getAmsAddr(address, port);
+	char *data = new char[dataLength+1];
+	getValue(addr, varName, dataLength, data);
+    return std::string(data, dataLength);
+}
+
+
+
+
+void test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
     AmsAddr addr = getAmsAddr(address, port);
 
-    auto vars = variablesDeclaration(addr);
-//    for (auto var : vars) {
-//    	std::cout << var.name() << std::endl;
-//    }
-
-	uint16_t   data;
-    getValue(addr, varName, 2, &data);
-//    std::cout << varName << " : " << data << std::endl;
-    return vars;
 }
 
 
@@ -179,80 +181,118 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 //	std::cout << name_ << '\t' << PADSSYMBOLTYPE(pAdsSymbolEntry) << std::endl;
 }
 
+
+py::bytes AdsVariable::valueAsByteArray() const
+{
+	char *data = new char[size_+1];
+	getValue(addr_, name_, size_, data);
+    return std::string(data, size_);
+}
+
 double AdsVariable::value() const
 {
 	double res = 0.0;
 
-	std::string  	 name(name_);
-//	AmsAddr			 addr(addr_);
 	if (type_ == "REAL") {
 		float data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "LREAL") {
 		double data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "BOOL") {
 		bool data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "SINT") {
 		int8_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "INT") {
 		int16_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "DINT") {
 		int32_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "LINT") {
 		int64_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "USINT" || type_ == "BYTE") {
 		uint8_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "UINT" || type_ == "WORD") {
 		uint16_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "UDINT" || type_ == "DWORD") {
 		uint32_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
 	} else if (type_ == "ULINT") {
 		uint64_t data;
 		assert(size_ == sizeof(data));
-		getValue(addr_, name, size_, &data);
+		getValue(addr_, name_, size_, &data);
 		res = double(data);
+	} else if (type_.substr(0,6) == "STRING") {
+		std::cout << "Cannot get value of STRING" << std::endl;
+		res = 0.0;
+	} else if (type_ == "TIME") {
+		std::cout << "Cannot get value of TIME" << std::endl;
+		res = 0.0;
 	} else if (type_.substr(0,5) == "ARRAY") {
-		res = 68.0;
+		std::cout << "Cannot get value of ARRAY" << std::endl;
+		res = 0.0;
 	} else {
-		std::cout << "Type " << type_ << " for '" << name_ << "' cannot get value." << std::endl;
-		res = 69.0;
+		std::cout << "Type '" << type_ << "' for '" << name_ << "' of size "  << size_ << " cannot get value." << std::endl;
+		res = 0.0;
 	}
-
 
 	return res;
 }
 
+std::string AdsVariable::valueAsString() const
+{
+	char		*data;
+	if (type_.substr(0,6) == "STRING") {
+		data = new char[size_];
+		getValue(addr_, name_, size_, data);
+		std::string		res = std::string(data);
+		delete data;
+		return res;
+	}
 
+	//TODO: Deal with other types.
 
+	return std::string("");
+}
+
+std::vector<double> AdsVariable::valueAsArray() const
+{
+	std::vector<double> res;
+	if (type_.substr(0,5) == "ARRAY") {
+		void *data = new char[size_];
+		std::cout << "Type '" << type_ << " ,  size "  << size_ << std::endl;
+		getValue(addr_, name_, size_, data);
+		delete data;
+	}
+	res.push_back(0.0);
+	return res;
+}
 
 // Python binding
 PYBIND11_PLUGIN(ads) {
@@ -273,8 +313,12 @@ PYBIND11_PLUGIN(ads) {
         .def("name", &AdsVariable::name)
         .def("comment", &AdsVariable::comment)
         .def("type", &AdsVariable::type)
+        .def("size", &AdsVariable::size)
     	.def("isPersistent", &AdsVariable::isPersistent)
-        .def("value", &AdsVariable::value);
+        .def("value", &AdsVariable::value)
+        .def("valueAsString", &AdsVariable::valueAsString)
+        .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
+        .def("valueAsArray", &AdsVariable::valueAsArray);
         
         
     m.def("DLLVersion", &DLLVersion, R"pbdoc(
@@ -290,12 +334,20 @@ PYBIND11_PLUGIN(ads) {
          py::arg("address"), py::arg("port") = 851);
          
     m.def("variablesDeclaration",
-    		(void (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration,
+    		(std::vector<AdsVariable> (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration,
     		R"pbdoc(
         Get the list of variable in the PLC
 
          )pbdoc",
          py::arg("address"), py::arg("port") = 851);     
+
+    m.def("getValue",
+    		(py::bytes (*)(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName, unsigned long dataLength)
+    		)&getValue, R"pbdoc(
+        get the value of a variable as bytes
+
+         )pbdoc",
+         py::arg("address"), py::arg("port"), py::arg("varName"), py::arg("dataLenght"));
 
     m.def("test", &test, R"pbdoc(
         Test function

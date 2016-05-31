@@ -17,12 +17,16 @@ class AdsVariable {
     public:
         AdsVariable(const std::string &name) : name_(name) { }
         AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry);
-        const std::string &name()        const { return name_; }
-        bool  			  isPersistent()	   {return flags_ & ADSSYMBOLFLAG_PERSISTENT;}
-        const std::string &comment()	 const { return comment_; }
-        const std::string &type()   	 const { return type_; }
+        const std::string	 &name()       	 const	 { return name_; }
+        bool  			 	 isPersistent()	  		 {return flags_ & ADSSYMBOLFLAG_PERSISTENT;}
+        const std::string	 &comment()		 const	 { return comment_; }
+        const std::string	 &type()  	 	 const 	 { return type_; }
+        unsigned	long	 size()  	 	 const 	 { return size_; }
 
-        double value() const;
+        double				 value()		 const;
+        py::bytes    	     valueAsByteArray() const;
+        std::string 		 valueAsString() const;
+        std::vector<double>  valueAsArray()  const;
 
     private:
         AmsAddr                 addr_;
