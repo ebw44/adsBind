@@ -43,31 +43,38 @@ class Variable(object):
     def __init__(self, adsVar = None, parent = None):
         self.adsVar = adsVar
         if adsVar is not None:
-            self.type = adsVar.type()
+            self.__createAdsVarLink()
+        else:
+            self._value = lambda : "Not available"
         self.children = []
         self.parent = parent
         if parent is not None:
             parent.children.append(self)
         
-    def _value(self):
+    def __createAdsVarLink(self):
 #         print self.adsVar.name(), self.adsVar.type(), self.adsVar.size()
+        self.type = self.adsVar.type()    
         if self.type in self.__typeMapping.keys():
             frt = self.__typeMapping[self.type]
-            data = self.adsVar.valueAsByteArray()
-            res = unpack(int(self.adsVar.size()/calcsize(frt))*frt, data)
-            return res[0]
-        elif self.type[:5] == "ARRAY":
-            elementType =  self.type.split('OF ')[-1]
-            if elementType in self.__typeMapping.keys():
-                frt = self.__typeMapping[elementType]
+            def getValue():
                 data = self.adsVar.valueAsByteArray()
                 res = unpack(int(self.adsVar.size()/calcsize(frt))*frt, data)
-#                 print '\t', res
-                return ','.join([str(x) for x in res])
-            else:
-                return "Not available"
+                return res[0]
+            self._value = getValue
+        elif self.type[:5] == "ARRAY":
+            self._value = lambda : "Available in array elements"
+#             elementType =  self.type.split('OF ')[-1]
+#             if elementType in self.__typeMapping.keys():
+#                 frt = self.__typeMapping[elementType]
+#                 data = self.adsVar.valueAsByteArray()
+#                 res = unpack(int(self.adsVar.size()/calcsize(frt))*frt, data)
+# #                 print '\t', res
+#                 return ','.join([str(x) for x in res])
+#             else:
+#                 return "Not available"
         else:
-            return "Not available"
+            self._value = lambda : "Not available"
+        
                     
 
     # Methods for treeview      
