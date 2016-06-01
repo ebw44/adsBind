@@ -85,7 +85,10 @@ std::vector<AdsVariable> variablesDeclaration(AmsAddr addr)
         std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
         return res;
     }
-    
+//    std::string tempStr = std::string(pchSymbols, tAdsSymbolUploadInfo.nSymSize);
+//
+//    std::cout << "raw Info " << tAdsSymbolUploadInfo.nSymSize << "\n" << tempStr << std::endl;
+
     // Output information about the PLC variables
     res.reserve(tAdsSymbolUploadInfo.nSymbols);
     pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols;
@@ -315,10 +318,10 @@ PYBIND11_PLUGIN(ads) {
         .def("type", &AdsVariable::type)
         .def("size", &AdsVariable::size)
     	.def("isPersistent", &AdsVariable::isPersistent)
-        .def("value", &AdsVariable::value)
-        .def("valueAsString", &AdsVariable::valueAsString)
-        .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
-        .def("valueAsArray", &AdsVariable::valueAsArray);
+//        .def("value", &AdsVariable::value)
+//        .def("valueAsString", &AdsVariable::valueAsString)
+//        .def("valueAsArray", &AdsVariable::valueAsArray)
+        .def("valueAsByteArray", &AdsVariable::valueAsByteArray);
         
         
     m.def("DLLVersion", &DLLVersion, R"pbdoc(
