@@ -10,7 +10,12 @@ addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff
 port = 851
 
 ads.status(addr, port)
+# raw_input("Press a key")
 
-variablesList = ads.variablesDeclaration2(addr, port)
-print variablesList[0].name()
-variablesList[0].test()
+# variablesList = ads.variablesDeclaration(addr, port)
+declaration2 = ads.variablesDeclaration2(addr, port)
+# print variablesList[0].name()
+# variablesList[0].test()
+
+
+print "\n--------------------------------DONE---------------------------"

@@ -6,6 +6,35 @@
 
 #include <windows.h>
 
+#include <minwindef.h>
+// Base types
+typedef unsigned long ULONG;
+typedef ULONG *PULONG;
+typedef unsigned short USHORT;
+typedef USHORT *PUSHORT;
+typedef unsigned char UCHAR;
+//typedef UCHAR *PUCHAR;
+//typedef unsigned long       DWORD;
+typedef int                 BOOL;
+typedef unsigned char       BYTE;
+typedef unsigned short      WORD;
+//typedef float               FLOAT;
+//typedef FLOAT               *PFLOAT;
+typedef BYTE            *PBYTE;
+
+typedef int                 INT;
+typedef unsigned int        UINT;
+//typedef unsigned int        *PUINT;
+typedef char CHAR;
+typedef CHAR *PCHAR, *LPCH, *PCH;
+#define VOID void
+typedef void *PVOID;
+
+#define ASSERT assert
+//#define TRUE true
+//#define FALSE false
+typedef std::string		CString;
+
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
@@ -45,3 +74,59 @@ class AdsVariable {
 
 };
 
+///////////////////////////////////////////////////////////////////////////////
+class CAdsSymbolInfo
+{
+public:
+	CAdsSymbolInfo() : m_pEntry(NULL) {};
+	ULONG		iGrp;				//
+	ULONG		iOffs;			//
+	ULONG		size;				// size of datatype ( in bytes )
+	ULONG		offs;				// offs of dataitem in parent datatype ( in bytes )
+	ULONG		dataType;		// adsDataType of symbol (if alias)
+	ULONG		flags;			//
+	CString	name;
+	CString	fullname;
+	CString	type;
+	CString	comment;
+	PAdsDatatypeEntry	m_pEntry;
+};
+
+///////////////////////////////////////////////////////////////////////////////
+// CAdsParseSymbols
+class CAdsParseSymbols
+{
+public:
+	CAdsParseSymbols(PVOID pSymbols, UINT nSymSize, PVOID pDatatypes=NULL, UINT nDTSize=0);
+	virtual	~CAdsParseSymbols();
+
+	virtual	UINT	SymbolCount()
+		{ return m_nSymbols; }
+	virtual	UINT	DatatypeCount()
+		{ return m_nDatatypes; }
+	virtual	PAdsSymbolEntry	Symbol(UINT sym)
+		{ return (sym < m_nSymbols) ? m_ppSymbolArray[sym] : NULL; }
+	virtual	BOOL	Symbol(UINT sym, CAdsSymbolInfo& info);
+	virtual	PCHAR	SymbolName(UINT sym)
+		{ return (sym < m_nSymbols) ? PADSSYMBOLNAME(m_ppSymbolArray[sym]) : NULL; }
+	virtual	PCHAR	SymbolType(UINT sym)
+		{ return (sym < m_nSymbols) ? PADSSYMBOLTYPE(m_ppSymbolArray[sym]) : NULL; }
+	virtual	PCHAR	SymbolComment(UINT sym)
+		{ return (sym < m_nSymbols) ? PADSSYMBOLCOMMENT(m_ppSymbolArray[sym]) : NULL; }
+	virtual	UINT	SubSymbolCount(UINT sym);
+	virtual	UINT	SubSymbolCount(PCHAR sType);
+	virtual	UINT	SubSymbolCount(PAdsDatatypeEntry	pEntry);
+	virtual	BOOL	SubSymbolInfo(CAdsSymbolInfo main, UINT sub, CAdsSymbolInfo& info);
+protected:
+	virtual	PAdsDatatypeEntry	GetTypeByName(CString sType);
+
+	PBYTE							m_pSymbols;
+	PBYTE							m_pDatatypes;
+	UINT							m_nSymbols;
+	UINT							m_nDatatypes;
+	UINT							m_nSymSize;
+	UINT							m_nDTSize;
+	PPAdsSymbolEntry			m_ppSymbolArray;
+	PPAdsDatatypeEntry		m_ppDatatypeArray;
+	BYTE							m_bufGetTypeByNameBuffer[300];
+};
