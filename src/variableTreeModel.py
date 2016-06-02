@@ -13,10 +13,11 @@ class VariableTreeModel(QtCore.QAbstractItemModel):
     
         
     def columnCount(self, parent):
+        return len(self.columnsName)
         if parent.isValid():
             return parent.internalPointer().columnCount()
         else:
-            return len(self.columnsName)    # TODO: need to change with number of columns
+            return len(self.columnsName)
 
 
     def rowCount(self, parent):
@@ -74,9 +75,7 @@ class VariableTreeModel(QtCore.QAbstractItemModel):
 
         item = index.internalPointer()
 
-        # TODO: implement something where we can change the column order and remove some columns
         prop = self.columnsName[index.column()][1]
         value = getattr(item, prop)
         return value
-#         return 'Not calling value'
      

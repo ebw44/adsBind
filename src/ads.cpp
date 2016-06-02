@@ -17,7 +17,8 @@ void DLLVersion()
   std::cout.flush();
 }
 
-AmsAddr getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
+
+AmsAddr _getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port) {
     AmsAddr               Addr;
     PAmsAddr              pAddr = &Addr;
 
@@ -31,7 +32,8 @@ AmsAddr getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port =
     return Addr;
 }
 
-unsigned short status(AmsAddr addr)
+
+unsigned short _status(AmsAddr addr)
 {
 	unsigned short   nAdsState;
 	unsigned short   nDeviceState;
@@ -57,7 +59,97 @@ unsigned short status(AmsAddr addr)
 }
 
 
-std::vector<AdsVariable> variablesDeclaration(AmsAddr addr)
+py::bytes _variablesDeclarationAsByteArray(AmsAddr addr)
+{
+	long                  nErr, nPort;
+	char                  *pchSymbols = NULL;
+	PAmsAddr              pAddr = &addr;
+	AdsSymbolUploadInfo   tAdsSymbolUploadInfo;
+	std::string			  res;
+
+	// Open communication port on the ADS router
+	nPort = AdsPortOpen();
+
+	// Read the length of the variable declaration
+	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
+	if (nErr) {
+		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		return res;
+	}
+	pchSymbols = new char[tAdsSymbolUploadInfo.nSymSize];
+	assert(pchSymbols);
+
+    // Read information about the PLC variables
+    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, pchSymbols);
+    if (nErr) {
+        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+        return res;
+    }
+
+	res = std::string(pchSymbols, tAdsSymbolUploadInfo.nSymSize);
+
+	// Close communication port
+	nErr = AdsPortClose();
+	if (nErr) std::cerr << "Fehler: AdsPortClose: " << nErr << '\n';
+
+	// Release memory
+	if (pchSymbols) delete pchSymbols;
+
+    return res;
+}
+
+
+
+std::vector<AdsVariable> _variablesDeclaration(AmsAddr addr)
+{
+    long                  nErr, nPort;
+    char                  *pchSymbols = NULL;
+    uint16_t              uiIndex;
+    PAmsAddr              pAddr = &addr;
+    AdsSymbolUploadInfo   tAdsSymbolUploadInfo;
+    PAdsSymbolEntry       pAdsSymbolEntry;
+    std::vector<AdsVariable>  	res;
+
+    // Open communication port on the ADS router
+    nPort = AdsPortOpen();
+
+    // Read the length of the variable declaration
+    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
+    if (nErr) {
+        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+        return res;
+    }
+    pchSymbols = new char[tAdsSymbolUploadInfo.nSymSize];
+    assert(pchSymbols);
+
+    // Read information about the PLC variables
+    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, pchSymbols);
+    if (nErr) {
+        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+        return res;
+    }
+
+    // Output information about the PLC variables
+    res.reserve(tAdsSymbolUploadInfo.nSymbols);
+    pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols;
+    for (uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
+    {
+    	res.emplace_back(addr, pAdsSymbolEntry);
+    pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
+	}
+
+    // Close communication port
+    nErr = AdsPortClose();
+    if (nErr) std::cerr << "Fehler: AdsPortClose: " << nErr << '\n';
+
+    // Release memory
+    if (pchSymbols) delete pchSymbols;
+
+    return res;
+}
+
+
+std::vector<AdsVariable> _variablesDeclaration2(AmsAddr addr)
 {
     long                  nErr, nPort; 
     char                  *pchSymbols = NULL; 
@@ -79,15 +171,42 @@ std::vector<AdsVariable> variablesDeclaration(AmsAddr addr)
     pchSymbols = new char[tAdsSymbolUploadInfo.nSymSize]; 
     assert(pchSymbols); 
 
+    // Read the length of the variable declaration
+	AdsSymbolUploadInfo2 info;
+	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO2, 0, sizeof(info), &info);
+	if ( nErr == ADSERR_NOERR )
+	{
+		char *pSym = new char[info.nSymSize];
+		if ( pSym )
+		{
+			nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, info.nSymSize, pSym);
+			if ( nErr == ADSERR_NOERR )
+			{
+				char *pDT = new char[info.nDatatypeSize];
+				if ( pDT )
+				{
+					nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_DT_UPLOAD, 0, info.nDatatypeSize, pDT);
+					if ( nErr == ADSERR_NOERR )
+					{
+						std::cout << "info.nDatatypeSize :" << info.nDatatypeSize << std::endl;
+//						m_pDynSymbols = new CAdsParseSymbols(pSym, info.nSymSize, pDT, info.nDatatypeSize);
+//						if ( m_pDynSymbols == NULL )
+//							nErr = ADSERR_DEVICE_NOMEMORY;
+					}
+					delete pDT;
+				}
+			}
+			delete pSym;
+		}
+	}
+
+
     // Read information about the PLC variables 
     nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, pchSymbols); 
     if (nErr) {    
         std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
         return res;
     }
-//    std::string tempStr = std::string(pchSymbols, tAdsSymbolUploadInfo.nSymSize);
-//
-//    std::cout << "raw Info " << tAdsSymbolUploadInfo.nSymSize << "\n" << tempStr << std::endl;
 
     // Output information about the PLC variables
     res.reserve(tAdsSymbolUploadInfo.nSymbols);
@@ -103,7 +222,7 @@ std::vector<AdsVariable> variablesDeclaration(AmsAddr addr)
     if (nErr) std::cerr << "Fehler: AdsPortClose: " << nErr << '\n';
 
     // Release memory
-    if (pchSymbols) delete(pchSymbols);
+    if (pchSymbols) delete pchSymbols;
 
     return res;
 }
@@ -142,30 +261,40 @@ void getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* d
 }
 
 
-unsigned short status(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
-	AmsAddr addr = getAmsAddr(address, port);
-	return status(addr);
+unsigned short status(const std::array<uint8_t, 6>  &address, unsigned short port) {
+	AmsAddr addr = _getAmsAddr(address, port);
+	return _status(addr);
 }
 
-std::vector<AdsVariable> variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short port = 851) {
-	AmsAddr addr = getAmsAddr(address, port);
-	return variablesDeclaration(addr);
+std::vector<AdsVariable> variablesDeclaration(const std::array<uint8_t, 6>  &address, unsigned short port) {
+	AmsAddr addr = _getAmsAddr(address, port);
+	return _variablesDeclaration(addr);
+}
+
+std::vector<AdsVariable> variablesDeclaration2(const std::array<uint8_t, 6>  &address, unsigned short port) {
+	AmsAddr addr = _getAmsAddr(address, port);
+	return _variablesDeclaration2(addr);
 }
 
 
 py::bytes getValue(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName, unsigned long dataLength)
 {
-	AmsAddr addr = getAmsAddr(address, port);
+	AmsAddr addr = _getAmsAddr(address, port);
 	char *data = new char[dataLength+1];
 	getValue(addr, varName, dataLength, data);
-    return std::string(data, dataLength);
+	std::string res = std::string(data, dataLength);
+	delete data;
+    return res;
 }
 
 
-
+py::bytes variablesDeclarationAsByteArray(const std::array<uint8_t, 6>  &address, unsigned short port) {
+	AmsAddr addr = _getAmsAddr(address, port);
+	return _variablesDeclarationAsByteArray(addr);
+}
 
 void test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
-    AmsAddr addr = getAmsAddr(address, port);
+    AmsAddr addr = _getAmsAddr(address, port);
 
 }
 
@@ -182,7 +311,9 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 {
 //	TODO: Initialize dataType_
 //	std::cout << name_ << '\t' << PADSSYMBOLTYPE(pAdsSymbolEntry) << std::endl;
+	adsSymbolEntry_ = *pAdsSymbolEntry;
 }
+
 
 
 py::bytes AdsVariable::valueAsByteArray() const
@@ -268,22 +399,6 @@ double AdsVariable::value() const
 	return res;
 }
 
-std::string AdsVariable::valueAsString() const
-{
-	char		*data;
-	if (type_.substr(0,6) == "STRING") {
-		data = new char[size_];
-		getValue(addr_, name_, size_, data);
-		std::string		res = std::string(data);
-		delete data;
-		return res;
-	}
-
-	//TODO: Deal with other types.
-
-	return std::string("");
-}
-
 std::vector<double> AdsVariable::valueAsArray() const
 {
 	std::vector<double> res;
@@ -297,10 +412,21 @@ std::vector<double> AdsVariable::valueAsArray() const
 	return res;
 }
 
+//py::bytes AdsVariable::adsSymbolEntry() const
+//{
+//	return std::string(adsSymbolEntry_, adsSymbolEntry_.entryLength);
+//}
+
+void AdsVariable::test()
+{
+//	std::string res = std::string(adsSymbolEntry_, adsSymbolEntry_.entryLength);
+	std::cout << sizeof(adsSymbolEntry_) << "," << adsSymbolEntry_.entryLength << std::endl;
+}
+
 // Python binding
 PYBIND11_PLUGIN(ads) {
     py::module m("ads", R"pbdoc(
-        Pybind11 example plugin
+        Python binding for Twincat ads dll
         -----------------------
 
         .. currentmodule:: ads
@@ -308,7 +434,6 @@ PYBIND11_PLUGIN(ads) {
         .. autosummary::
            :toctree: _generate
 
-           test
     )pbdoc");
 
     py::class_<AdsVariable>(m, "AdsVariable")
@@ -319,9 +444,10 @@ PYBIND11_PLUGIN(ads) {
         .def("size", &AdsVariable::size)
     	.def("isPersistent", &AdsVariable::isPersistent)
 //        .def("value", &AdsVariable::value)
-//        .def("valueAsString", &AdsVariable::valueAsString)
 //        .def("valueAsArray", &AdsVariable::valueAsArray)
+        .def("test", &AdsVariable::test)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray);
+//        .def("adsSymbolEntry", &AdsVariable::adsSymbolEntry);
         
         
     m.def("DLLVersion", &DLLVersion, R"pbdoc(
@@ -334,7 +460,7 @@ PYBIND11_PLUGIN(ads) {
         Return the status of the PLC
 
          )pbdoc",
-         py::arg("address"), py::arg("port") = 851);
+         py::arg("address"), py::arg("port"));
          
     m.def("variablesDeclaration",
     		(std::vector<AdsVariable> (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration,
@@ -342,7 +468,23 @@ PYBIND11_PLUGIN(ads) {
         Get the list of variable in the PLC
 
          )pbdoc",
-         py::arg("address"), py::arg("port") = 851);     
+         py::arg("address"), py::arg("port"));
+
+    m.def("variablesDeclaration2",
+    		(std::vector<AdsVariable> (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration2,
+    		R"pbdoc(
+        Get the list of variable in the PLC
+
+         )pbdoc",
+         py::arg("address"), py::arg("port"));
+
+    m.def("variablesDeclarationAsByteArray",
+    		(py::bytes (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclarationAsByteArray,
+    		R"pbdoc(
+        Get the variable declaration from the PLC 
+
+         )pbdoc",
+         py::arg("address"), py::arg("port"));
 
     m.def("getValue",
     		(py::bytes (*)(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName, unsigned long dataLength)

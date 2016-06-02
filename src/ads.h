@@ -23,10 +23,12 @@ class AdsVariable {
         const std::string	 &type()  	 	 const 	 { return type_; }
         unsigned	long	 size()  	 	 const 	 { return size_; }
 
+
         double				 value()		 const;
         py::bytes    	     valueAsByteArray() const;
-        std::string 		 valueAsString() const;
         std::vector<double>  valueAsArray()  const;
+        py::bytes			 adsSymbolEntry() const;
+        void				 test();
 
     private:
         AmsAddr                 addr_;
@@ -36,8 +38,10 @@ class AdsVariable {
     	unsigned	long		size_;			// size of symbol ( in bytes, 0 = bit )
     	unsigned	long		dataType_;		// adsDataType of symbol
     	std::string				type_;
-    	unsigned	long		flags_;			// see above
+    	unsigned	long		flags_;
     	std::string				comment_;
+
+    	AdsSymbolEntry          adsSymbolEntry_;
 
 };
 

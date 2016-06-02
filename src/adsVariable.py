@@ -21,6 +21,7 @@ class Variable(object):
         port = 851
         adsVariables = ads.variablesDeclaration(addr, port)
         rootItem = cls(None)
+        rootItem._children =[]
         variables = [cls(var, rootItem) for var in adsVariables]
         return variables, rootItem
         
@@ -28,10 +29,6 @@ class Variable(object):
     def name(self):
         return self.adsVar.name()
 
-#     @property
-#     def type(self):
-#         return self.adsVar.type()
-    
     @property
     def comment(self):
         return self.adsVar.comment()
@@ -39,17 +36,27 @@ class Variable(object):
     @property
     def value(self):
         return self._value()
+    
+    @property
+    def children(self):
+        if self._children is None:
+            self.__createChildren()
+        return self._children
         
+                
     def __init__(self, adsVar = None, parent = None):
+        self._children = None
+        self.__setAdsVar(adsVar)
+        self.parent = parent
+        if parent is not None:
+            parent.children.append(self)
+            
+    def __setAdsVar(self, adsVar):
         self.adsVar = adsVar
         if adsVar is not None:
             self.__createAdsVarLink()
         else:
-            self._value = lambda : "Not available"
-        self.children = []
-        self.parent = parent
-        if parent is not None:
-            parent.children.append(self)
+            self._value = lambda:"Not available"      
         
     def __createAdsVarLink(self):
 #         print self.adsVar.name(), self.adsVar.type(), self.adsVar.size()
@@ -61,6 +68,7 @@ class Variable(object):
                 res = unpack(int(self.adsVar.size()/calcsize(frt))*frt, data)
                 return res[0]
             self._value = getValue
+            self._children= []
         elif self.type[:5] == "ARRAY":
             self._value = lambda : "Available in array elements"
 #             elementType =  self.type.split('OF ')[-1]
@@ -75,8 +83,16 @@ class Variable(object):
         else:
             self._value = lambda : "Not available"
         
-                    
+    def __createChildren(self):
+        if False  and self.type[:5] == "ARRAY":
+            minIdx = self.type[7:].split('..')[0]
+            maxIdx = self.type.split('..')[1].split(']')[0]
+            print self.type, minIdx, maxIdx
+            self._children = [self.__class__(None, None) for i in range(int(minIdx), int(maxIdx))]
+        else :
+            self._children = [] 
 
+    
     # Methods for treeview      
     def childCount(self):
         return len(self.children)
