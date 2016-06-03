@@ -129,6 +129,7 @@ std::vector<AdsVariable> _variablesDeclaration(AmsAddr addr)
         return res;
     }
 
+    std::cout << "nSymbols : " <<  tAdsSymbolUploadInfo.nSymbols <<std::endl;
     // Output information about the PLC variables
     res.reserve(tAdsSymbolUploadInfo.nSymbols);
     pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols;
@@ -149,51 +150,39 @@ std::vector<AdsVariable> _variablesDeclaration(AmsAddr addr)
 }
 
 
-std::vector<AdsVariable> _variablesDeclaration2(AmsAddr addr)
+CAdsParseSymbols* _variablesDeclaration2(AmsAddr addr)
 {
     long                  nErr, nPort; 
     char                  *pchSymbols = NULL;
-    uint16_t              uiIndex;
     PAmsAddr              pAddr = &addr;
-    AdsSymbolUploadInfo   tAdsSymbolUploadInfo; 
-    PAdsSymbolEntry       pAdsSymbolEntry;
     std::vector<AdsVariable>  	res;
 
-    CAdsParseSymbols 	  *m_pDynSymbols;
+    CAdsParseSymbols 	  *pDynSymbols;
 
     // Open communication port on the ADS router
     nPort = AdsPortOpen();
     
     // Read the length of the variable declaration
-    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
-    if (nErr) {
-        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
-//        return res;
-    } 
-    pchSymbols = new char[tAdsSymbolUploadInfo.nSymSize];
-    assert(pchSymbols);
-
-    // Read the length of the variable declaration
 	AdsSymbolUploadInfo2 info;
 	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO2, 0, sizeof(info), &info);
-	if ( nErr == ADSERR_NOERR )
+	if ( true || nErr == ADSERR_NOERR )
 	{
 		char *pSym = new char[info.nSymSize];
 		if ( pSym )
 		{
 			nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, info.nSymSize, pSym);
-			if ( nErr == ADSERR_NOERR )
+			if (true || nErr == ADSERR_NOERR )
 			{
 				char *pDT = new char[info.nDatatypeSize];
 				if ( pDT )
 				{
 					nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_DT_UPLOAD, 0, info.nDatatypeSize, pDT);
-					if ( nErr == ADSERR_NOERR )
+					if (true || nErr == ADSERR_NOERR )
 					{
 						std::cout << "info.nDatatypeSize :" << info.nDatatypeSize << std::endl;
-						m_pDynSymbols = new CAdsParseSymbols(pSym, info.nSymSize, pDT, info.nDatatypeSize);
-						if ( m_pDynSymbols == NULL )
-							nErr = ADSERR_DEVICE_NOMEMORY;
+						pDynSymbols = new CAdsParseSymbols(pSym, info.nSymSize, pDT, info.nDatatypeSize);
+//						if ( m_pDynSymbols == NULL )
+//							nErr = ADSERR_DEVICE_NOMEMORY;
 					}
 					delete pDT;
 				}
@@ -202,31 +191,7 @@ std::vector<AdsVariable> _variablesDeclaration2(AmsAddr addr)
 		}
 	}
 
-
-    // Read information about the PLC variables 
-    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, pchSymbols); 
-    if (nErr) {    
-        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
-        return res;
-    }
-
-    // Output information about the PLC variables
-    res.reserve(tAdsSymbolUploadInfo.nSymbols);
-    pAdsSymbolEntry = (PAdsSymbolEntry)pchSymbols;
-    for (uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
-    {
-    	res.emplace_back(addr, pAdsSymbolEntry);
-    pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
-	}
-
-    // Close communication port
-    nErr = AdsPortClose(); 
-    if (nErr) std::cerr << "Fehler: AdsPortClose: " << nErr << '\n';
-
-    // Release memory
-    if (pchSymbols) delete pchSymbols;
-
-    return res;
+    return pDynSymbols;
 }
 
 
@@ -273,10 +238,10 @@ std::vector<AdsVariable> variablesDeclaration(const std::array<uint8_t, 6>  &add
 	return _variablesDeclaration(addr);
 }
 
-std::vector<AdsVariable> variablesDeclaration2(const std::array<uint8_t, 6>  &address, unsigned short port) {
-	AmsAddr addr = _getAmsAddr(address, port);
-	return _variablesDeclaration2(addr);
-}
+//CAdsParseSymbols variablesDeclaration2(const std::array<uint8_t, 6>  &address, unsigned short port) {
+//	AmsAddr addr = _getAmsAddr(address, port);
+//	return _variablesDeclaration2(addr);
+//}
 
 
 py::bytes getValue(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName, unsigned long dataLength)
@@ -297,6 +262,26 @@ py::bytes variablesDeclarationAsByteArray(const std::array<uint8_t, 6>  &address
 
 void test(const std::array<uint8_t, 6>  &address, unsigned short port, std::string varName) {
     AmsAddr addr = _getAmsAddr(address, port);
+    CAdsParseSymbols*			m_pDynSymbols;
+//    assert(false);
+    m_pDynSymbols = _variablesDeclaration2(addr);
+    std::cout << m_pDynSymbols->SymbolCount() << std::endl;
+    std::vector<UINT> v = std::vector<UINT>();
+    v.push_back(275);
+    v.push_back(291);
+    v.push_back(295);
+    for (auto i : v){
+		std::cout << i << " " << m_pDynSymbols->SymbolName(i) << std::endl;
+		std::cout << m_pDynSymbols->DatatypeCount() << std::endl;
+		std::cout << m_pDynSymbols->SymbolType(i) << std::endl;
+		std::cout << m_pDynSymbols->SymbolComment(i) << std::endl;
+		std::cout << m_pDynSymbols->SubSymbolCount(i) << std::endl << std::endl;
+
+    }
+
+
+
+	delete m_pDynSymbols;
 
 }
 
@@ -423,6 +408,15 @@ void AdsVariable::test()
 {
 //	std::string res = std::string(adsSymbolEntry_, adsSymbolEntry_.entryLength);
 	std::cout << sizeof(adsSymbolEntry_) << "," << adsSymbolEntry_.entryLength << std::endl;
+}
+
+
+CAdsParseSymbols::CAdsParseSymbols()
+{
+	m_pSymbols = new BYTE[0];
+	m_pDatatypes = new BYTE[0];
+	m_ppSymbolArray = new PAdsSymbolEntry[0];
+	m_ppDatatypeArray = new PAdsDatatypeEntry[0];
 }
 
 
@@ -638,6 +632,12 @@ BOOL	CAdsParseSymbols::SubSymbolInfo(CAdsSymbolInfo main, UINT sub, CAdsSymbolIn
 
 
 
+void CAdsParseSymbols::test()
+{
+	std::cout << "test" << std::endl;
+}
+
+
 ////////////////////////////////////////////////////////////////////////////////
 // 							Python binding
 ////////////////////////////////////////////////////////////////////////////////
@@ -666,7 +666,10 @@ PYBIND11_PLUGIN(ads) {
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray);
 //        .def("adsSymbolEntry", &AdsVariable::adsSymbolEntry);
 
-        
+    py::class_<CAdsParseSymbols>(m, "CAdsParseSymbols")
+        .def("test", &CAdsParseSymbols::test);
+
+
     m.def("DLLVersion", &DLLVersion, R"pbdoc(
         Get DLL version
          )pbdoc");
@@ -690,13 +693,13 @@ PYBIND11_PLUGIN(ads) {
          py::arg("address"), py::arg("port"));
 
 
-    m.def("variablesDeclaration2",
-    		(std::vector<AdsVariable> (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration2,
-    		R"pbdoc(
-        Get the list of variable in the PLC
+    //m.def("variablesDeclaration2",
+    //		(CAdsParseSymbols (*)(const std::array<uint8_t, 6>  &address, unsigned short port)) &variablesDeclaration2,
+    //		R"pbdoc(
+    //    Get the list of variable in the PLC
 
-         )pbdoc",
-         py::arg("address"), py::arg("port"));
+    //     )pbdoc",
+    //     py::arg("address"), py::arg("port"));
 
 
     m.def("variablesDeclarationAsByteArray",

@@ -13,26 +13,17 @@ typedef ULONG *PULONG;
 typedef unsigned short USHORT;
 typedef USHORT *PUSHORT;
 typedef unsigned char UCHAR;
-//typedef UCHAR *PUCHAR;
-//typedef unsigned long       DWORD;
 typedef int                 BOOL;
 typedef unsigned char       BYTE;
 typedef unsigned short      WORD;
-//typedef float               FLOAT;
-//typedef FLOAT               *PFLOAT;
 typedef BYTE            *PBYTE;
-
 typedef int                 INT;
 typedef unsigned int        UINT;
-//typedef unsigned int        *PUINT;
 typedef char CHAR;
 typedef CHAR *PCHAR, *LPCH, *PCH;
 #define VOID void
 typedef void *PVOID;
-
 #define ASSERT assert
-//#define TRUE true
-//#define FALSE false
 typedef std::string		CString;
 
 // ADS headers
@@ -97,6 +88,7 @@ public:
 class CAdsParseSymbols
 {
 public:
+	CAdsParseSymbols();
 	CAdsParseSymbols(PVOID pSymbols, UINT nSymSize, PVOID pDatatypes=NULL, UINT nDTSize=0);
 	virtual	~CAdsParseSymbols();
 
@@ -117,6 +109,9 @@ public:
 	virtual	UINT	SubSymbolCount(PCHAR sType);
 	virtual	UINT	SubSymbolCount(PAdsDatatypeEntry	pEntry);
 	virtual	BOOL	SubSymbolInfo(CAdsSymbolInfo main, UINT sub, CAdsSymbolInfo& info);
+
+	void            test();
+
 protected:
 	virtual	PAdsDatatypeEntry	GetTypeByName(CString sType);
 

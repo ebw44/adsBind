@@ -17,8 +17,15 @@ port = 851
 # raw_input("Press a key")
 
 variablesList = ads.variablesDeclaration(addr, port)
-declaration2 = ads.variablesDeclaration2(addr, port)
-# print variablesList[0].name()
+j = 0
+for i in range(j, j+ 500):
+#     if variablesList[i].type()[:5] == "ARRAY":
+#     if variablesList[i].type()[:2] == "FB":
+    if  variablesList[i].name()[-3:] =="PRS":
+        print i, variablesList[i].name(), variablesList[i].type()
+print "\n----------------------------declaration2---------------------------"
+# declaration2 = ads.variablesDeclaration2(addr, port)
+ads.test(addr, port, "no")
 # variablesList[0].test()
 
 
