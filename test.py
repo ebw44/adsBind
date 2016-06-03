@@ -1,4 +1,7 @@
+print "-----------------------------START-------------------------------"
+
 import ads
+
 import time
 from struct import unpack, calcsize
 
@@ -9,10 +12,11 @@ addr =  [192, 168, 100, 49, 1, 1]   # simu
 addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff
 port = 851
 
-ads.status(addr, port)
+# ads.status(addr, port)
+
 # raw_input("Press a key")
 
-# variablesList = ads.variablesDeclaration(addr, port)
+variablesList = ads.variablesDeclaration(addr, port)
 declaration2 = ads.variablesDeclaration2(addr, port)
 # print variablesList[0].name()
 # variablesList[0].test()
