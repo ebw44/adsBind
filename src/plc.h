@@ -24,10 +24,10 @@ public:
 	std::vector<AdsVariable>    variables() 		{ return variables_; }
 //	const std::vector<char>     symbols() const     { return symbols_; }
 	py::bytes                   symbols() const     { return std::string(symbols_.data(), symbols_.size()); }
+	py::bytes                   dataType() const     { return std::string(dataType_.data(), dataType_.size()); }
 
 
 	long						getVariablesDeclaration();
-	long 						getVariablesDatatype();
 
 	void						test();
 
@@ -42,4 +42,8 @@ private:
 	std::vector<AdsVariable>    variables_;
 	std::vector<char>			symbols_;				// Symbols declaration
 	std::vector<char>			dataType_;
+
+	unsigned char				   *pDatatypes;
+	size_t							nDatatypes;
+	PPAdsDatatypeEntry				ppDatatypeArray;
 };

@@ -21,8 +21,11 @@ print status
 plc.getVariablesDeclaration()
 pvar = plc.variables()
 print len(pvar)
-print pvar[32].name()
+print pvar[0].name()
 print len(plc.symbols())
+print len(plc.dataType())
 
+print "-------------------------------Parsing datatype"
+plc.test()
 
 print "\n--------------------------------DONE---------------------------"
