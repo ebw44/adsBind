@@ -6,6 +6,10 @@
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
+// pybind11 for python binding
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+namespace py = pybind11;
 
 #include "variable.h"
 
@@ -17,7 +21,12 @@ public:
 
 	std::tuple<unsigned short, unsigned short> status() { updateStatus();
 								return std::make_tuple(adsState_, deviceState_); }
+	std::vector<AdsVariable>    variables() 		{ return variables_; }
+//	const std::vector<char>     symbols() const     { return symbols_; }
+	py::bytes                   symbols() const     { return std::string(symbols_.data(), symbols_.size()); }
 
+
+	long						getVariablesDeclaration();
 	long 						getVariablesDatatype();
 
 	void						test();
@@ -31,5 +40,6 @@ private:
 	unsigned short              deviceState_;
 
 	std::vector<AdsVariable>    variables_;
-	std::string 				dataType_;
+	std::vector<char>			symbols_;				// Symbols declaration
+	std::vector<char>			dataType_;
 };

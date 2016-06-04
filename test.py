@@ -18,7 +18,11 @@ print ads.DLLVersion()
 plc = ads.PLC(addr, port)
 status = plc.status()
 print status
-
+plc.getVariablesDeclaration()
+pvar = plc.variables()
+print len(pvar)
+print pvar[32].name()
+print len(plc.symbols())
 
 
 print "\n--------------------------------DONE---------------------------"

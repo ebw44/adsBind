@@ -67,6 +67,43 @@ void PLC::updateStatus()
 }
 
 
+long PLC::getVariablesDeclaration()
+{
+//	assert(false);
+    long                  nErr;
+    PAmsAddr              pAddr = &addr_;
+    AdsSymbolUploadInfo   tAdsSymbolUploadInfo;
+    PAdsSymbolEntry       pAdsSymbolEntry;
+
+    // Read the length of the variable declaration
+    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
+    if (nErr) {
+        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+        return nErr;
+    }
+    symbols_.clear();
+    symbols_.resize(tAdsSymbolUploadInfo.nSymSize);
+
+    // Read information about the PLC variables
+    nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, symbols_.data());
+    if (nErr) {
+        std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+        return nErr;
+    }
+
+	std::cout << "PLC contains " << tAdsSymbolUploadInfo.nSymbols  << " symbols."<< std::endl;
+    // create PLC variables
+    pAdsSymbolEntry = (PAdsSymbolEntry)symbols_.data();
+    for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
+    {
+    	variables_.emplace_back(addr_, pAdsSymbolEntry);
+    	pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
+	}
+
+    return nErr;
+}
+
+
 void PLC::test()
 {
 
@@ -84,5 +121,8 @@ void PLC::test()
 void init_PLC(py::module &m) {
     py::class_<PLC>(m, "PLC")
 		.def(py::init<const std::array<uint8_t, 6>  &, unsigned short >())
+        .def("getVariablesDeclaration", &PLC::getVariablesDeclaration)
+        .def("variables", &PLC::variables)
+        .def("symbols", &PLC::symbols)
         .def("status", &PLC::status);
 }
