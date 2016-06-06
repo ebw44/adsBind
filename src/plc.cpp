@@ -1,8 +1,10 @@
 #include "plc.h"
 
 #include <iostream>
-#include <tuple>
-#include <functional>
+
+#define	PADSNEXTDATATYPEENTRY(pEntry)	(*((unsigned long*)(((char*)pEntry)+((PAdsDatatypeEntry)pEntry)->entryLength)) \
+						? ((PAdsDatatypeEntry)(((char*)pEntry)+((PAdsDatatypeEntry)pEntry)->entryLength)): NULL)
+
 
 AmsAddr _getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port) {
     AmsAddr               Addr;
@@ -78,6 +80,7 @@ long PLC::getVariablesDeclaration()
 	PAmsAddr              pAddr = &addr_;
 	AdsSymbolUploadInfo2  tAdsSymbolUploadInfo;
 	PAdsSymbolEntry       pAdsSymbolEntry;
+	PAdsDatatypeEntry	  pAdsDatatypeEntry;
 
 	// Read the length of the variable declaration
 	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO2, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
@@ -85,8 +88,8 @@ long PLC::getVariablesDeclaration()
 		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
 		return nErr;
 	}
-	std::cout << "PLC contains " << tAdsSymbolUploadInfo.nSymbols  << " symbols."<< std::endl;
-	std::cout << "PLC contains " << tAdsSymbolUploadInfo.nDatatypeSize  << " nDatatypeSize."<< std::endl;
+//	std::cout << "PLC contains " << tAdsSymbolUploadInfo.nSymbols  << " symbols."<< std::endl;
+//	std::cout << "PLC contains " << tAdsSymbolUploadInfo.nDatatypeSize  << " nDatatypeSize."<< std::endl;
 
 	symbols_.clear();
 	symbols_.resize(tAdsSymbolUploadInfo.nSymSize);
@@ -97,10 +100,10 @@ long PLC::getVariablesDeclaration()
 		return nErr;
 	}
 
-	dataType_.clear();
-	dataType_.resize(tAdsSymbolUploadInfo.nDatatypeSize);
+	dataTypeChar_.clear();
+	dataTypeChar_.resize(tAdsSymbolUploadInfo.nDatatypeSize);
 	// Read information about the dataTypes
-	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_DT_UPLOAD, 0, tAdsSymbolUploadInfo.nDatatypeSize, dataType_.data());
+	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_DT_UPLOAD, 0, tAdsSymbolUploadInfo.nDatatypeSize, dataTypeChar_.data());
 	if (nErr) {
 		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
 		return nErr;
@@ -108,10 +111,21 @@ long PLC::getVariablesDeclaration()
 
     // create PLC variables
     pAdsSymbolEntry = (PAdsSymbolEntry)symbols_.data();
+    variables_.clear();
     for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
     {
     	variables_.emplace_back(addr_, pAdsSymbolEntry);
     	pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
+	}
+
+    // create dataTypes
+    pAdsDatatypeEntry = (PAdsDatatypeEntry)dataTypeChar_.data();
+    dataTypes_.clear();
+    for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nDatatypes; uiIndex++)
+    {
+    	dataTypes_[PADSDATATYPENAME(pAdsDatatypeEntry)] = DataType(pAdsDatatypeEntry);
+    	pAdsDatatypeEntry = PADSNEXTDATATYPEENTRY(pAdsDatatypeEntry);
+
 	}
 
     return nErr;
@@ -132,47 +146,6 @@ void _printSubItems(PAdsDatatypeEntry p, size_t level){
 void PLC::test()
 {
 
-	std::cout << "test" << std::endl;
-
-	size_t	nDTSize = dataType_.size();
-	pDatatypes = new BYTE[nDTSize+sizeof(ULONG)];
-	if ( pDatatypes )
-	{
-		if ( nDTSize ) {
-			memcpy(pDatatypes, dataType_.data(), nDTSize);
-		} else {
-			return;
-		}
-
-		*(PULONG)&pDatatypes[nDTSize] = 0;
-		nDatatypes = 0;
-		UINT offs = 0;
-		while (*(PULONG)&pDatatypes[offs])
-		{
-			nDatatypes++;
-			offs += *(PULONG)&pDatatypes[offs];
-		}
-		assert(offs==nDTSize);
-		ppDatatypeArray = new PAdsDatatypeEntry[nDatatypes];
-		nDatatypes = offs = 0;
-		while (*(PULONG)&pDatatypes[offs])
-		{
-			ppDatatypeArray[nDatatypes++] = (PAdsDatatypeEntry)&pDatatypes[offs];
-			offs += *(PULONG)&pDatatypes[offs];
-		}
-		assert(offs==nDTSize);
-	}
-
-	for (int i =0 ; i < nDatatypes; i++){
-			std::cout << PADSDATATYPENAME(ppDatatypeArray[i])
-				<< ppDatatypeArray[i]->subItems << std::endl;
-		if (ppDatatypeArray[i]->subItems > 0) {
-			_printSubItems(ppDatatypeArray[i], 1);
-		}
-	}
-	std::cout << "\n";
-
-	std::cout << "test Done" << std::endl;
 }
 
 
@@ -187,7 +160,7 @@ void init_PLC(py::module &m) {
         .def("status", &PLC::status)
         .def("variables", &PLC::variables)
         .def("symbols", &PLC::symbols)
-        .def("dataType", &PLC::dataType)
+        .def("dataTypes", &PLC::dataTypes)
         .def("getVariablesDeclaration", &PLC::getVariablesDeclaration)
         .def("test", &PLC::test);
 }

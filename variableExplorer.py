@@ -1,5 +1,6 @@
 from PySide import QtGui
 
+import ads
 from adsVariable import Variable
 from variableTreeModel import VariableTreeModel
 
@@ -8,7 +9,14 @@ if __name__ == '__main__':
 
     import sys
 
-    variables, rootItem = Variable.getVariablesDeclaration()
+    addr =  [192, 168, 100, 49, 1, 1]   # simu
+    # addr =  [192, 168, 100, 109, 1, 1]     # davy
+    # addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
+    # addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
+    port = 851
+    
+    plc = ads.PLC(addr, port)
+    variables, rootItem = Variable.getVariablesDeclaration(plc)
 
     app = QtGui.QApplication(sys.argv)
 #     mainWindow = QtGui.QMainWindow()

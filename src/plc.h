@@ -12,6 +12,7 @@
 namespace py = pybind11;
 
 #include "variable.h"
+#include "dataType.h"
 
 class PLC
 {
@@ -22,10 +23,9 @@ public:
 	std::tuple<unsigned short, unsigned short> status() { updateStatus();
 								return std::make_tuple(adsState_, deviceState_); }
 	std::vector<AdsVariable>    variables() 		{ return variables_; }
-//	const std::vector<char>     symbols() const     { return symbols_; }
 	py::bytes                   symbols() const     { return std::string(symbols_.data(), symbols_.size()); }
-	py::bytes                   dataType() const     { return std::string(dataType_.data(), dataType_.size()); }
-
+	py::bytes                   dataTypeChar() const     { return std::string(dataTypeChar_.data(), dataTypeChar_.size()); }
+	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
 
 	long						getVariablesDeclaration();
 
@@ -35,15 +35,18 @@ private:
 	void        				updateStatus();
 
 
-	AmsAddr                 	addr_;
-	unsigned short              adsState_;
-	unsigned short              deviceState_;
+	AmsAddr                     	addr_;
+	unsigned short                  adsState_;
+	unsigned short                  deviceState_;
 
-	std::vector<AdsVariable>    variables_;
-	std::vector<char>			symbols_;				// Symbols declaration
-	std::vector<char>			dataType_;
+	std::vector<AdsVariable>  		variables_;
+	std::map<std::string, DataType>      dataTypes_;
+	std::vector<char>				symbols_;				// Symbols declaration
+	std::vector<char>				dataTypeChar_;
 
 	unsigned char				   *pDatatypes;
 	size_t							nDatatypes;
 	PPAdsDatatypeEntry				ppDatatypeArray;
 };
+
+

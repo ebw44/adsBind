@@ -8,7 +8,7 @@ class VariableTreeModel(QtCore.QAbstractItemModel):
     def __init__(self, rootItem, parent=None):
         super(VariableTreeModel, self).__init__(parent)
         self.columnsName = [("Name", "name"), ("Type", "type"), ("Value", "value"), 
-                                        ("Comment", "comment")]
+                                        ("Comment", "comment"), ("Full name", "fullName")]
         self.rootItem = rootItem
     
         

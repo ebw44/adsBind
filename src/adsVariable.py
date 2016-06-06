@@ -12,26 +12,49 @@ class Variable(object):
                "LINT":b'q',               "ULINT":b'Q',
                "REAL":b'f',
                "LREAL":b'd', 
-#                "TIME":b'I'
+                "TIME":b'I'
                }
     
     @classmethod
-    def getVariablesDeclaration(cls):
-        addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff
-        port = 851
-        adsVariables = ads.variablesDeclaration(addr, port)
-        rootItem = cls(None)
-        rootItem._children =[]
-        variables = [cls(var, rootItem) for var in adsVariables]
-        return variables, rootItem
+    def getVariablesDeclaration(cls, plc):
+        plc.getVariablesDeclaration()
+        adsVariables = plc.variables()
+        rootItem = cls(plc)
+        nDot = 0
+        variables = {}
+        while (nDot < 10 and len(adsVariables) > 0):
+            for var in adsVariables:
+                varName = var.name()
+                if varName.count('.') == nDot:
+                    if nDot == 0:
+                        parent = rootItem
+                    else :
+                        try:
+                            parentName = varName.rsplit('.')[0]
+                            parent = variables[parentName]
+                        except KeyError as e:
+                            if nDot == 1 :
+                                parent = cls(plc, None, rootItem, parentName)
+                                variables[parentName] = parent
+                            else:
+                                raise e
+                    variables[varName] = cls(plc, var, parent)
+#                     adsVariables.remove(var)
+            nDot += 1
+#         variables.append([cls(plc, var, rootItem) for var in adsVariables if var.isPersistent()])
+        return variables.values(), rootItem
         
     @property
     def name(self):
-        return self.adsVar.name()
+        return self._name
+
+    @property
+    def fullName(self):
+        return self._fullName
 
     @property
     def comment(self):
-        return self.adsVar.comment()
+        return self._comment
     
     @property
     def value(self):
@@ -44,19 +67,29 @@ class Variable(object):
         return self._children
         
                 
-    def __init__(self, adsVar = None, parent = None):
-        self._children = None
-        self.__setAdsVar(adsVar)
+    def __init__(self, plc, adsVar = None, parent = None, name = None):
+        self._plc = plc
         self.parent = parent
+        self.__setAdsVar(adsVar)
         if parent is not None:
             parent.children.append(self)
+        if name is not None:
+            self._name = name
+            self._fullName = name
             
     def __setAdsVar(self, adsVar):
         self.adsVar = adsVar
         if adsVar is not None:
+            self._children = None
             self.__createAdsVarLink()
+            self._fullName = self.adsVar.name()
+            self._name = self._fullName.rsplit('.')[-1]
+            self._comment = self.adsVar.comment()
         else:
-            self._value = lambda:"Not available"      
+            self._children = []
+            self._value = lambda:"Not available" 
+            self._comment = ""
+            self.type = ""
         
     def __createAdsVarLink(self):
 #         print self.adsVar.name(), self.adsVar.type(), self.adsVar.size()
@@ -88,7 +121,7 @@ class Variable(object):
             minIdx = self.type[7:].split('..')[0]
             maxIdx = self.type.split('..')[1].split(']')[0]
             print self.type, minIdx, maxIdx
-            self._children = [self.__class__(None, None) for i in range(int(minIdx), int(maxIdx))]
+            self._children = [self.__class__(self.plc, None, None) for i in range(int(minIdx), int(maxIdx))]
         else :
             self._children = [] 
 
@@ -103,7 +136,11 @@ class Variable(object):
     def parent(self):
         return self.parent
 
+    def row(self):
+        if self.parent:
+            return self.parent.children.index(self)
 
+        return 0
 
 
 

@@ -5,7 +5,15 @@ import ads
 import time
 from struct import unpack, calcsize
 
-
+__typeMapping = {"BOOL":b'?',         
+           "SINT":b'b',               "BYTE":b'B', 
+           "INT":b'h',                "WORD":b'H', "UINT":b'H',
+           "DINT":b'i',               "DWORD":b'I', "UDINT":b'L',
+           "LINT":b'q',               "ULINT":b'Q',
+           "REAL":b'f',
+           "LREAL":b'd', 
+            "TIME":b'I',
+           }
 
 addr =  [192, 168, 100, 49, 1, 1]   # simu
 # addr =  [192, 168, 100, 109, 1, 1]     # davy
@@ -23,9 +31,15 @@ pvar = plc.variables()
 print len(pvar)
 print pvar[0].name()
 print len(plc.symbols())
-print len(plc.dataType())
 
 print "-------------------------------Parsing datatype"
-plc.test()
+dataTypes = plc.dataTypes()
+print len(dataTypes)
+for var in pvar:
+    varType = var.type()
+    if varType not in __typeMapping and not varType[:6] == "STRING"  :
+        print var.name(), '\t', varType, dataTypes[var.type()].nSubItems()
+# for name, dt in dataTypes.iteritems():
+#     print dt.name(), '\t', dt.nSubItems()
 
 print "\n--------------------------------DONE---------------------------"

@@ -4,6 +4,7 @@
 #include <iomanip>
 
 #include "variable.h"
+#include "dataType.h"
 #include "plc.h"
 
 
@@ -33,6 +34,7 @@ void DLLVersion(uint8_t &version, uint8_t &revision, uint8_t &build)
 
 void init_variable(py::module &);
 void init_PLC(py::module &);
+void init_DataType(py::module &m) ;
 
 
 PYBIND11_PLUGIN(ads) {
@@ -49,6 +51,7 @@ PYBIND11_PLUGIN(ads) {
 
     init_variable(m);
     init_PLC(m);
+    init_DataType(m);
 
     m.def("DLLVersion",
     		[](void) {uint8_t version, revision, build; DLLVersion(version, revision, build);
