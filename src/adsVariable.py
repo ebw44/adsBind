@@ -19,7 +19,8 @@ class Variable(object):
     def getVariablesDeclaration(cls, plc):
         plc.getVariablesDeclaration()
         adsVariables = plc.variables()
-        rootItem = cls(plc)
+        plcDataType = plc.dataTypes()
+        rootItem = cls(plcDataType)
         nDot = 0
         variables = {}
         while (len(variables) < len(adsVariables)):
@@ -34,11 +35,11 @@ class Variable(object):
                             parent = variables[parentName]
                         except KeyError as e:
                             if nDot == 1 :      # Create first level object
-                                parent = cls(plc, None, rootItem, parentName)
+                                parent = cls(plcDataType, None, rootItem, parentName)
                                 variables[parentName] = parent
                             else:
                                 raise e
-                    variables[varName] = cls(plc, var, parent)
+                    variables[varName] = cls(plcDataType, var, parent)
                     lastName = varName
             nDot += 1
         return variables.values(), rootItem
@@ -66,8 +67,8 @@ class Variable(object):
         return self._children
         
                 
-    def __init__(self, plc, adsVar = None, parent = None, name = None):
-        self._plc = plc
+    def __init__(self, plcDataType, adsVar = None, parent = None, name = None):
+        self._plcDataType = plcDataType
         self.parent = parent
         self.__setAdsVar(adsVar)
         if parent is not None:
@@ -75,6 +76,7 @@ class Variable(object):
         if name is not None:
             self._name = name
             self._fullName = name
+            
             
     def __setAdsVar(self, adsVar):
         '''
@@ -123,13 +125,13 @@ class Variable(object):
         Create the list of children
         '''
         if self.__hasChildren(self.type):
-            dt = self._plc.dataTypes()[self.type]
+            dt = self._plcDataType[self.type]
             if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
-                dt = self._plc.dataTypes()[dt.name()[13:]]
+                dt = self._plcDataType[dt.name()[13:]]
             adsChildren = self._adsVar.children(dt)
             # We need self._children not to be None to avoid recursive call
             self._children = []
-            [self.__class__(self._plc, x, self) for x in adsChildren]
+            [self.__class__(self._plcDataType, x, self) for x in adsChildren]
             
             # If self._comment is empty, look for a 'Description' field in children.
             if (len(self._comment) == 0):
