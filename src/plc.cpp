@@ -2,6 +2,9 @@
 
 #include <iostream>
 
+#include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
+
+
 #define	PADSNEXTDATATYPEENTRY(pEntry)	(*((unsigned long*)(((char*)pEntry)+((PAdsDatatypeEntry)pEntry)->entryLength)) \
 						? ((PAdsDatatypeEntry)(((char*)pEntry)+((PAdsDatatypeEntry)pEntry)->entryLength)): NULL)
 
@@ -51,9 +54,6 @@ PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 PLC::~PLC()
 {
 	long  	 		 nErr;
-
-	if ( pDatatypes )			delete pDatatypes;
-	if ( ppDatatypeArray )	    delete ppDatatypeArray;
 
 	// Close communication port
 	nErr = AdsPortClose();
@@ -131,17 +131,6 @@ long PLC::getVariablesDeclaration()
     return nErr;
 }
 
-
-void _printSubItems(PAdsDatatypeEntry p, size_t level){
-	for (int j = 1 ; j < p->subItems; j++) {
-		for (int i =0 ; i < level ; i++) std::cout << "  ";
-		std::cout << PADSDATATYPENAME(AdsDatatypeStructItem(p, j)) << AdsDatatypeStructItem(p, j)->subItems << std::endl;
-		if (AdsDatatypeStructItem(p, j)->subItems > 0) {
-			_printSubItems(AdsDatatypeStructItem(p, j), level+1);
-		}
-	}
-
-}
 
 void PLC::test()
 {

@@ -4,17 +4,17 @@
 #include <windows.h>
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
-#include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
-
 
 // pybind11 for python binding
 #include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
 namespace py = pybind11;
+
+#include "dataType.h"
+
 
 class AdsVariable {
     public:
-//        AdsVariable(const std::string &name) : name_(name) { }
+        AdsVariable(const AmsAddr &addr, const std::string name, const DataType &dataType);
         AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry);
 		const std::string	   &name()       	   const { return name_; }
 		bool  			 	   isPersistent()	   const { return flags_ & ADSSYMBOLFLAG_PERSISTENT;}
@@ -24,6 +24,7 @@ class AdsVariable {
 
 
         py::bytes    	        valueAsByteArray() const;
+    	std::vector<AdsVariable>	children(const DataType &dataType)     const;
         py::bytes			    adsSymbolEntry()   const;
 
 
@@ -37,7 +38,5 @@ class AdsVariable {
     	std::string				type_;
     	unsigned	long		flags_;
     	std::string				comment_;
-
-    	AdsSymbolEntry          adsSymbolEntry_;
 
 };

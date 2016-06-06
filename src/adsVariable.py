@@ -14,6 +14,8 @@ class Variable(object):
                "LREAL":b'd', 
                 "TIME":b'I'
                }
+    __typeIgnore = ["PVOID"]
+    
     
     @classmethod
     def getVariablesDeclaration(cls, plc):
@@ -78,13 +80,17 @@ class Variable(object):
             self._fullName = name
             
     def __setAdsVar(self, adsVar):
-        self.adsVar = adsVar
+        '''
+        Get attributs from Ads variable or use default value
+        :param adsVar:
+        '''
+        self._adsVar = adsVar
         if adsVar is not None:
             self._children = None
             self.__createAdsVarLink()
-            self._fullName = self.adsVar.name()
+            self._fullName = self._adsVar.name()
             self._name = self._fullName.rsplit('.')[-1]
-            self._comment = self.adsVar.comment()
+            self._comment = self._adsVar.comment()
         else:
             self._children = []
             self._value = lambda:"Not available" 
@@ -92,13 +98,15 @@ class Variable(object):
             self.type = ""
         
     def __createAdsVarLink(self):
-#         print self.adsVar.name(), self.adsVar.type(), self.adsVar.size()
-        self.type = self.adsVar.type()    
+        '''
+        Create function to get values from adsVariable
+        '''
+        self.type = self._adsVar.type()    
         if self.type in self.__typeMapping.keys():
             frt = self.__typeMapping[self.type]
             def getValue():
-                data = self.adsVar.valueAsByteArray()
-                res = unpack(int(self.adsVar.size()/calcsize(frt))*frt, data)
+                data = self._adsVar.valueAsByteArray()
+                res = unpack(int(self._adsVar.size()/calcsize(frt))*frt, data)
                 return res[0]
             self._value = getValue
             self._children= []
@@ -107,8 +115,8 @@ class Variable(object):
 #             elementType =  self.type.split('OF ')[-1]
 #             if elementType in self.__typeMapping.keys():
 #                 frt = self.__typeMapping[elementType]
-#                 data = self.adsVar.valueAsByteArray()
-#                 res = unpack(int(self.adsVar.size()/calcsize(frt))*frt, data)
+#                 data = self._adsVar.valueAsByteArray()
+#                 res = unpack(int(self._adsVar.size()/calcsize(frt))*frt, data)
 # #                 print '\t', res
 #                 return ','.join([str(x) for x in res])
 #             else:
@@ -117,13 +125,29 @@ class Variable(object):
             self._value = lambda : "Not available"
         
     def __createChildren(self):
-        if False  and self.type[:5] == "ARRAY":
-            minIdx = self.type[7:].split('..')[0]
-            maxIdx = self.type.split('..')[1].split(']')[0]
-            print self.type, minIdx, maxIdx
-            self._children = [self.__class__(self.plc, None, None) for i in range(int(minIdx), int(maxIdx))]
-        else :
-            self._children = [] 
+        '''
+        Create the list of children
+        '''
+        if (self.type not in self.__typeMapping.keys() 
+            and not (self.type in self.__typeIgnore) 
+            and not self.type[:6] == "STRING") :
+            dt = self._plc.dataTypes()[self.type]
+#             print self._fullName, self.type, dt.nSubItems()
+            adsChildren = self._adsVar.children(dt)
+            # We need self._children not to be None to avoid recursive call
+            self._children = []
+            [self.__class__(self._plc, x, self) for x in adsChildren]
+#             for x in self._children:
+#                 print "\t", x.name, '\t', x.type
+        else:
+            self._children = []
+#         if False  and self.type[:5] == "ARRAY":
+#             minIdx = self.type[7:].split('..')[0]
+#             maxIdx = self.type.split('..')[1].split(']')[0]
+#             print self.type, minIdx, maxIdx
+#             self._children = [self.__class__(self.plc, None, None) for i in range(int(minIdx), int(maxIdx))]
+#         else :
+#             self._children = [] 
 
     
     # Methods for treeview      

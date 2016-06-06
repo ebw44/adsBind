@@ -4,7 +4,6 @@
 #include <windows.h>
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
-#include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
 // pybind11 for python binding
 #include <pybind11/pybind11.h>
@@ -13,6 +12,7 @@ namespace py = pybind11;
 
 #include "variable.h"
 #include "dataType.h"
+
 
 class PLC
 {
@@ -44,9 +44,6 @@ private:
 	std::vector<char>				symbols_;				// Symbols declaration
 	std::vector<char>				dataTypeChar_;
 
-	unsigned char				   *pDatatypes;
-	size_t							nDatatypes;
-	PPAdsDatatypeEntry				ppDatatypeArray;
 };
 
 

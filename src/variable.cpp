@@ -1,5 +1,9 @@
 #include "variable.h"
 
+#include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
+
+#include <pybind11/stl.h>
+
 
 void getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
 {
@@ -46,16 +50,35 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 {
 //	TODO: Initialize dataType_
 //	std::cout << name_ << '\t' << PADSSYMBOLTYPE(pAdsSymbolEntry) << std::endl;
-	adsSymbolEntry_ = *pAdsSymbolEntry;
 }
 
 
+AdsVariable::AdsVariable(const AmsAddr &addr, const std::string name, const DataType &dataType) :
+		addr_(addr),
+		name_(name),
+		type_(dataType.type()),
+		size_(dataType.size())
+{
+//	TODO: Initialize dataType_
+//	std::cout << name_ << '\t' << type_ << std::endl;
+}
 
 py::bytes AdsVariable::valueAsByteArray() const
 {
 	char *data = new char[size_+1];
 	getValue(addr_, name_, size_, data);
     return std::string(data, size_);
+}
+
+
+std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
+{
+	std::vector<AdsVariable>	res;
+	for (int j = 0 ; j < dataType.nSubItems(); j++) {
+		std::string childName = name_ + "." + dataType.children(j).name();
+		res.emplace_back(addr_, childName, dataType.children(j));
+	}
+    return res;
 }
 
 
@@ -72,6 +95,7 @@ void init_variable(py::module &m) {
         .def("type", &AdsVariable::type)
         .def("size", &AdsVariable::size)
     	.def("isPersistent", &AdsVariable::isPersistent)
-        .def("valueAsByteArray", &AdsVariable::valueAsByteArray);
+        .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
+        .def("children", &AdsVariable::children);
 }
 

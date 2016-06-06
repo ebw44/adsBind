@@ -39,6 +39,8 @@ for var in pvar:
     varType = var.type()
     if varType not in __typeMapping and not varType[:6] == "STRING"  :
         print var.name(), '\t', varType, dataTypes[var.type()].nSubItems()
+        varChild = var.children(dataTypes[var.type()])
+        
 # for name, dt in dataTypes.iteritems():
 #     print dt.name(), '\t', dt.nSubItems()
 
