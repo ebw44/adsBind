@@ -22,26 +22,25 @@ class Variable(object):
         rootItem = cls(plc)
         nDot = 0
         variables = {}
-        while (nDot < 10 and len(adsVariables) > 0):
+        while (len(variables) < len(adsVariables)):
             for var in adsVariables:
                 varName = var.name()
                 if varName.count('.') == nDot:
                     if nDot == 0:
                         parent = rootItem
                     else :
+                        parentName = varName.rsplit('.')[0]
                         try:
-                            parentName = varName.rsplit('.')[0]
                             parent = variables[parentName]
                         except KeyError as e:
-                            if nDot == 1 :
+                            if nDot == 1 :      # Create first level object
                                 parent = cls(plc, None, rootItem, parentName)
                                 variables[parentName] = parent
                             else:
                                 raise e
                     variables[varName] = cls(plc, var, parent)
-#                     adsVariables.remove(var)
+                    lastName = varName
             nDot += 1
-#         variables.append([cls(plc, var, rootItem) for var in adsVariables if var.isPersistent()])
         return variables.values(), rootItem
         
     @property
@@ -85,13 +84,13 @@ class Variable(object):
         self._adsVar = adsVar
         if adsVar is not None:
             self._children = None
-            self.__createAdsVarLink()
+            self._comment = self._adsVar.comment()
             self._fullName = self._adsVar.name()
             self._name = self._fullName.rsplit('.')[-1]
-            self._comment = self._adsVar.comment()
+            self.__createAdsVarLink()
         else:
             self._children = []
-            self._value = lambda:"Not available" 
+            self._value = lambda:"..." 
             self._comment = ""
             self.type = ""
         
@@ -109,26 +108,30 @@ class Variable(object):
             self._value = getValue
             self._children= []
         elif self.type[:5] == "ARRAY":
-            self._value = lambda : "Available in array elements"
+            self._value = lambda : "..."
+#             self.__createChildren()
 #             elementType =  self.type.split('OF ')[-1]
-#             if elementType in self.__typeMapping.keys():
-#                 frt = self.__typeMapping[elementType]
-#                 data = self._adsVar.valueAsByteArray()
-#                 res = unpack(int(self._adsVar.size()/calcsize(frt))*frt, data)
-# #                 print '\t', res
-#                 return ','.join([str(x) for x in res])
-#             else:
-#                 return "Not available"
+#             if self.__hasChildren(elementType):         # If the type of the array has children
+#                 dt = self._plc.dataTypes()[elementType]
+#                 if "Description" in [dt.children(i).name() for i in range(0, dt.nSubItems())]:      # look for a description field
+#                     for child in self._children:
+#                         if (len(child._comment) == 0):
+#                             descriptionVar = (x for x in child.children if x.name == "Description").next()
+#                             child._comment = "Description : " + descriptionVar.value
+        elif self.type[:6] == "STRING":
+            def getValue():
+                data = self._adsVar.valueAsByteArray()
+                return "'"+data.split('\x00')[0]+"'"
+            self._value = getValue
+            self._children= []
         else:
-            self._value = lambda : "Not available"
+            self._value = lambda : "..."
         
     def __createChildren(self):
         '''
         Create the list of children
         '''
-        if (self.type not in self.__typeMapping.keys() 
-            and not (self.type in self.__typeIgnore) 
-            and not self.type[:6] == "STRING") :
+        if self.__hasChildren(self.type):
             dt = self._plc.dataTypes()[self.type]
             if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
                 dt = self._plc.dataTypes()[dt.name()[13:]]
@@ -136,18 +139,14 @@ class Variable(object):
             # We need self._children not to be None to avoid recursive call
             self._children = []
             [self.__class__(self._plc, x, self) for x in adsChildren]
-#             for x in self._children:
-#                 print "\t", x.name, '\t', x.type
         else:
             self._children = []
-#         if False  and self.type[:5] == "ARRAY":
-#             minIdx = self.type[7:].split('..')[0]
-#             maxIdx = self.type.split('..')[1].split(']')[0]
-#             print self.type, minIdx, maxIdx
-#             self._children = [self.__class__(self.plc, None, None) for i in range(int(minIdx), int(maxIdx))]
-#         else :
-#             self._children = [] 
 
+    @classmethod
+    def __hasChildren(cls, elementType):
+        return (elementType not in cls.__typeMapping.keys() 
+                and not (elementType in cls.__typeIgnore) 
+                and not elementType[:6] == "STRING") 
     
     # Methods for treeview      
     def childCount(self):
