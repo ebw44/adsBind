@@ -17,7 +17,7 @@ class Variable(object):
     
     @classmethod
     def getVariablesDeclaration(cls, plc):
-        plc.getVariablesDeclaration()
+        plc.queryVariablesDeclaration()
         adsVariables = plc.variables()
         plcDataType = plc.dataTypes()
         rootItem = cls(plcDataType)
@@ -61,6 +61,10 @@ class Variable(object):
         return self._value()
     
     @property
+    def isPersistent(self):
+        return self._isPersistent
+    
+    @property
     def children(self):
         if self._children is None:
             self.__createChildren()
@@ -90,11 +94,13 @@ class Variable(object):
             self._fullName = self._adsVar.name()
             self._name = self._fullName.rsplit('.')[-1]
             self.__createAdsVarLink()
+            self._isPersistent = self._adsVar.isPersistent()
         else:
             self._children = []
             self._value = lambda:"..." 
             self._comment = ""
             self.type = ""
+            self._isPersistent = False
         
     def __createAdsVarLink(self):
         '''

@@ -29,7 +29,8 @@ if __name__ == '__main__':
     view.setColumnWidth(0, 500)
     view.setColumnWidth(1, 500)
     view.setColumnWidth(2, 200)
-    view.setColumnWidth(3, 500)
+    view.setColumnWidth(3, 50)
+    view.setColumnWidth(4, 500)
     view.resize(2000, 1500)
     
     view.show()

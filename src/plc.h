@@ -27,7 +27,7 @@ public:
 	py::bytes                   dataTypeChar() const     { return std::string(dataTypeChar_.data(), dataTypeChar_.size()); }
 	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
 
-	long						getVariablesDeclaration();
+	long						queryVariablesDeclaration();
 
 	void						test();
 

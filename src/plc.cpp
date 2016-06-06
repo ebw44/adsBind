@@ -73,7 +73,7 @@ void PLC::updateStatus()
 }
 
 
-long PLC::getVariablesDeclaration()
+long PLC::queryVariablesDeclaration()
 {
 //	assert(false);
 	long                  nErr;
@@ -150,6 +150,6 @@ void init_PLC(py::module &m) {
         .def("variables", &PLC::variables)
         .def("symbols", &PLC::symbols)
         .def("dataTypes", &PLC::dataTypes)
-        .def("getVariablesDeclaration", &PLC::getVariablesDeclaration)
+        .def("queryVariablesDeclaration", &PLC::queryVariablesDeclaration)
         .def("test", &PLC::test);
 }
