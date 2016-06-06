@@ -109,15 +109,6 @@ class Variable(object):
             self._children= []
         elif self.type[:5] == "ARRAY":
             self._value = lambda : "..."
-#             self.__createChildren()
-#             elementType =  self.type.split('OF ')[-1]
-#             if self.__hasChildren(elementType):         # If the type of the array has children
-#                 dt = self._plc.dataTypes()[elementType]
-#                 if "Description" in [dt.children(i).name() for i in range(0, dt.nSubItems())]:      # look for a description field
-#                     for child in self._children:
-#                         if (len(child._comment) == 0):
-#                             descriptionVar = (x for x in child.children if x.name == "Description").next()
-#                             child._comment = "Description : " + descriptionVar.value
         elif self.type[:6] == "STRING":
             def getValue():
                 data = self._adsVar.valueAsByteArray()
@@ -139,6 +130,14 @@ class Variable(object):
             # We need self._children not to be None to avoid recursive call
             self._children = []
             [self.__class__(self._plc, x, self) for x in adsChildren]
+            
+            # If self._comment is empty, look for a 'Description' field in children.
+            if (len(self._comment) == 0):
+                try :
+                    descriptionVar = (x for x in self.children if x.name == "Description").next()
+                    self._comment = "Description : " + descriptionVar.value
+                except StopIteration:
+                    pass
         else:
             self._children = []
 
