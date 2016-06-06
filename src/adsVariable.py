@@ -1,7 +1,5 @@
 from struct import unpack, calcsize
 
-import ads
-
 
 class Variable(object):
     
@@ -132,7 +130,8 @@ class Variable(object):
             and not (self.type in self.__typeIgnore) 
             and not self.type[:6] == "STRING") :
             dt = self._plc.dataTypes()[self.type]
-#             print self._fullName, self.type, dt.nSubItems()
+            if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
+                dt = self._plc.dataTypes()[dt.name()[13:]]
             adsChildren = self._adsVar.children(dt)
             # We need self._children not to be None to avoid recursive call
             self._children = []

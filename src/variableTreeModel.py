@@ -1,4 +1,4 @@
-from PySide import QtCore, QtGui
+from PySide import QtCore
 
 
 

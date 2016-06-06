@@ -15,7 +15,8 @@ class DataType
 public:
 	DataType() {}
 	DataType(PAdsDatatypeEntry pDataType) ;
-
+	DataType::DataType(PAdsDatatypeEntry pDataType, size_t i) ;
+	DataType::DataType(PAdsDatatypeEntry pDataType, size_t i, size_t j) ;
 
 	const std::string&	   name()       	   const { return name_; }
 	const std::string&	   comment()		   const { return comment_; }

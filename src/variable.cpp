@@ -5,9 +5,9 @@
 #include <pybind11/stl.h>
 
 
-void getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
+long getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
 {
-	long    			  nErr, nPort;
+	long    			  nErr = ADSERR_NOERR, nPort;
 	PAmsAddr 			  pAddr = &addr;
 	unsigned long int     lHdlVar;
 
@@ -18,14 +18,14 @@ void getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* d
 	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar.size(), &(szVar.front()));
 	if (nErr) {
 		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
-		return;
+		return nErr;
 	}
 
 	// Read the value of a PLC-variable, via handle
 	nErr = AdsSyncReadReq( pAddr, ADSIGRP_SYM_VALBYHND, lHdlVar, dataLength, data );
 	if (nErr) {
 		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
-		return;
+		return nErr;
 	}
 
 	// Release the handle of the PLC-variable
@@ -35,6 +35,8 @@ void getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* d
 	// Close the communication port
 	nErr = AdsPortClose();
 	if (nErr) std::cerr << "Error: AdsPortClose: " << nErr << '\n';
+
+	return nErr;
 }
 
 
@@ -66,7 +68,10 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const std::string name, const Data
 py::bytes AdsVariable::valueAsByteArray() const
 {
 	char *data = new char[size_+1];
-	getValue(addr_, name_, size_, data);
+	if (getValue(addr_, name_, size_, data)) {
+		std::cerr << "\twhen getting the value of " << name_ << std::endl;
+		// TODO: Should we do something with the value
+	}
     return std::string(data, size_);
 }
 
@@ -75,7 +80,13 @@ std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 {
 	std::vector<AdsVariable>	res;
 	for (int j = 0 ; j < dataType.nSubItems(); j++) {
-		std::string childName = name_ + "." + dataType.children(j).name();
+		auto childPostfix = dataType.children(j).name();
+		std::string childName = name_ ;
+		// Don't had a '.' if is an array index
+		if (childPostfix.compare(0, 1, "[") != 0) {
+			childName += '.';
+		}
+		childName += childPostfix;
 		res.emplace_back(addr_, childName, dataType.children(j));
 	}
     return res;
