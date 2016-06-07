@@ -10,3 +10,5 @@ build/
 .settings/
 spec.i
 *.pyc
+profiling/
+*.lnk

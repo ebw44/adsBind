@@ -1,5 +1,5 @@
 from struct import unpack, calcsize
-
+from collections import OrderedDict
 
 class Variable(object):
     
@@ -79,8 +79,13 @@ class Variable(object):
         res = [x for x in self.children if filterFunction(x)]
         if maxDepth > 0:
             [res.extend(x.getFilteredChildren(filterFunction, maxDepth-1)) for x in self.children]
-        return res   
-                
+        return res
+    
+    def getChildrenValue(self):
+        if self.childCount() == 0:
+            return self.value
+        return OrderedDict((x.name, x.getChildrenValue()) for x in self.children)   # We want an OrderedDict to have the same order than in the PLC
+              
     def __init__(self, plcDataType, adsVar = None, parent = None, name = None):
         self._plcDataType = plcDataType
         self.parent = parent
@@ -119,7 +124,14 @@ class Variable(object):
         '''
         Create function to get values from adsVariable
         '''
-        self.type = self._adsVar.type()    
+        self.type = self._adsVar.type()
+        # Check if the type is just an enum
+        try :
+            dt = self._plcDataType[self.type]
+            if dt.type() in self.__typeMapping.keys():
+                self.type = dt.type()
+        except KeyError as e:
+            pass
         if self.type in self.__typeMapping.keys():
             frt = self.__typeMapping[self.type]
             def getValue():
@@ -133,7 +145,7 @@ class Variable(object):
         elif self.type[:6] == "STRING":
             def getValue():
                 data = self._adsVar.valueAsByteArray()
-                return "'"+data.split('\x00')[0]+"'"
+                return data.split('\x00')[0]
             self._value = getValue
             self._children= []
         else:

@@ -70,22 +70,32 @@ class VariableExplorer(QtGui.QMainWindow):
             QtGui.QApplication.clipboard().setText(stringToCopy)              
     
 
-if __name__ == "__main__":
-
-    import sys
-
+def createPLC():
     addr =  [192, 168, 100, 49, 1, 1]   # simu
     # addr =  [192, 168, 100, 109, 1, 1]     # davy
-    addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
+#     addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
     # addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
     port = 851
     
-    plc = ads.PLC(addr, port)
+    return ads.PLC(addr, port)
+
+def profile():
+    plc = createPLC()
+    variables, rootItem = Variable.getVariablesDeclaration(plc)
+    prs = rootItem.getPersistentChildren(2)
+    res = {x.fullName : x.getChildrenValue() for x in prs}
+    return res
+
+if __name__ == "__main__":
+
+    import sys
+    
+    plc = createPLC()
 
     app = QtGui.QApplication(sys.argv)
     mainWindow = VariableExplorer(plc)
     mainWindow.show()
-    
+
     # TODO: understand why the qtconsole (or the kernel) prevent the destruction of plc
     res = app.exec_()
     del(plc)
