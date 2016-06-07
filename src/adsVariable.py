@@ -75,12 +75,15 @@ class Variable(object):
         self._plcDataType = plcDataType
         self.parent = parent
         self.__setAdsVar(adsVar)
-        if parent is not None:
-            parent.children.append(self)
         if name is not None:
             self._name = name
             self._fullName = name
+        if parent is not None:
+            parent.addChild(self)
             
+    def addChild(self, child):
+        self.children.append(child)
+        self.__createChildAttribut(child)
             
     def __setAdsVar(self, adsVar):
         '''
@@ -126,6 +129,13 @@ class Variable(object):
         else:
             self._value = lambda : "..."
         
+
+    def __createChildAttribut(self, child):
+        if '[' in child.name:
+            setattr(self, 'Child_' + child.name.split(']')[0].split('[')[-1], child)
+        else:
+            setattr(self, 'Child_' + child.name, child)
+
     def __createChildren(self):
         '''
         Create the list of children
@@ -148,10 +158,7 @@ class Variable(object):
                     pass
             # Add attributes to have completion in the console
             for child in self._children:
-                if '[' in child.name:
-                    setattr(self, 'Child_'+child.name.split(']')[0].split('[')[-1], child)
-                else:
-                    setattr(self, 'Child_'+child.name, child)
+                self.__createChildAttribut(child)
         else:
             self._children = []
 
