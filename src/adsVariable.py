@@ -23,14 +23,14 @@ class Variable(object):
         rootItem = cls(plcDataType, None, None, "RootItem")
         nDot = 0
         variables = {}
-        while (len(variables) < len(adsVariables)):
+        while (len(variables) < len(adsVariables) and nDot < 2):
             for var in adsVariables:
                 varName = var.name()
                 if varName.count('.') == nDot:
                     if nDot == 0:
                         parent = rootItem
                     else :
-                        parentName = varName.rsplit('.')[0]
+                        parentName = varName.rsplit('.', 1)[0]
                         try:
                             parent = variables[parentName]
                         except KeyError as e:
@@ -40,7 +40,6 @@ class Variable(object):
                             else:
                                 raise e
                     variables[varName] = cls(plcDataType, var, parent)
-                    lastName = varName
             nDot += 1
         return variables.values(), rootItem
         
