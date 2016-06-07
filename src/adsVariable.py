@@ -97,7 +97,7 @@ class Variable(object):
             self._isPersistent = self._adsVar.isPersistent()
         else:
             self._children = []
-            self._value = lambda:"..." 
+            self._value = lambda: "..." 
             self._comment = ""
             self.type = ""
             self._isPersistent = False
@@ -146,6 +146,12 @@ class Variable(object):
                     self._comment = "Description : " + descriptionVar.value
                 except StopIteration:
                     pass
+            # Add attributes to have completion in the console
+            for child in self._children:
+                if '[' in child.name:
+                    setattr(self, 'Child_'+child.name.split(']')[0].split('[')[-1], child)
+                else:
+                    setattr(self, 'Child_'+child.name, child)
         else:
             self._children = []
 
