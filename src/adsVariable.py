@@ -12,7 +12,7 @@ class Variable(object):
                "LREAL":b'd', 
                 "TIME":b'I'
                }
-    __typeIgnore = ["PVOID"]
+    __typeIgnore = ["PVOID", "OTCID"]
     
     
     @classmethod
@@ -20,7 +20,7 @@ class Variable(object):
         plc.queryVariablesDeclaration()
         adsVariables = plc.variables()
         plcDataType = plc.dataTypes()
-        rootItem = cls(plcDataType)
+        rootItem = cls(plcDataType, None, None, "RootItem")
         nDot = 0
         variables = {}
         while (len(variables) < len(adsVariables)):
@@ -69,7 +69,18 @@ class Variable(object):
         if self._children is None:
             self.__createChildren()
         return self._children
-        
+    
+    def getPersistentChildren(self, maxDepth):
+        res = [x for x in self.children if x.isPersistent]
+        if maxDepth > 0:
+            [res.extend(x.getPersistentChildren(maxDepth-1)) for x in self.children]
+        return res
+    
+    def getFilteredChildren(self, filterFunction, maxDepth):
+        res = [x for x in self.children if filterFunction(x)]
+        if maxDepth > 0:
+            [res.extend(x.getFilteredChildren(filterFunction, maxDepth-1)) for x in self.children]
+        return res   
                 
     def __init__(self, plcDataType, adsVar = None, parent = None, name = None):
         self._plcDataType = plcDataType
@@ -140,8 +151,14 @@ class Variable(object):
         '''
         Create the list of children
         '''
-        if self.__hasChildren(self.type):
-            dt = self._plcDataType[self.type]
+        if self.__hasChildren():
+            try :
+                dt = self._plcDataType[self.type]
+            except KeyError as e:
+                size = self._adsVar.size() if self._adsVar is not None else 'x'
+                print "Cannot create children for '" + self.fullName +"' of size " +str(size)+  " and type '"+ self.type +"'"
+                self._children = []
+                return
             if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
                 dt = self._plcDataType[dt.name()[13:]]
             adsChildren = self._adsVar.children(dt)
@@ -162,10 +179,12 @@ class Variable(object):
         else:
             self._children = []
 
-    @classmethod
-    def __hasChildren(cls, elementType):
-        return (elementType not in cls.__typeMapping.keys() 
-                and not (elementType in cls.__typeIgnore) 
+    def __hasChildren(self):
+        if self._adsVar is not None and self._adsVar.size() == 0:
+            return False
+        elementType = self.type
+        return (elementType not in self.__typeMapping.keys() 
+                and not (elementType in self.__typeIgnore) 
                 and not elementType[:6] == "STRING") 
     
     # Methods for treeview      

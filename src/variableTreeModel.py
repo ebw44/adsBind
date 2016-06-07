@@ -70,13 +70,24 @@ class VariableTreeModel(QtCore.QAbstractItemModel):
     def data(self, index, role):
         if not index.isValid():
             return None
-
+        
+#         if role == QtCore.Qt.CheckStateRole:
+#             item = index.internalPointer()
+#             prop = self.columnsName[index.column()][1]
+#             value = getattr(item, prop)
+#             if isinstance(value, bool):
+#                 if value:
+#                     return QtCore.Qt.Checked
+#                 else:
+#                     return QtCore.Qt.Unchecked
+        
         if role != QtCore.Qt.DisplayRole:
             return None
 
         item = index.internalPointer()
-
         prop = self.columnsName[index.column()][1]
         value = getattr(item, prop)
+#         if isinstance(value, bool):
+#             return None
         return value
     

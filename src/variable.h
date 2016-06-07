@@ -14,7 +14,7 @@ namespace py = pybind11;
 
 class AdsVariable {
     public:
-        AdsVariable(const AmsAddr &addr, const std::string name, const DataType &dataType);
+        AdsVariable(const AmsAddr &addr, std::string name);
         AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry);
 		const std::string	   &name()       	   const { return name_; }
 		bool  			 	   isPersistent()	   const { return flags_ & ADSSYMBOLFLAG_PERSISTENT;}

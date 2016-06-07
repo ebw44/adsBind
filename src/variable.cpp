@@ -7,12 +7,9 @@
 
 long getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
 {
-	long    			  nErr = ADSERR_NOERR, nPort;
+	long    			  nErr = ADSERR_NOERR;
 	PAmsAddr 			  pAddr = &addr;
 	unsigned long int     lHdlVar;
-
-	// Open communication port on the ADS router
-	nPort = AdsPortOpen();
 
 	// Get the handle of the PLC-variable
 	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar.size(), &(szVar.front()));
@@ -32,10 +29,6 @@ long getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* d
 	nErr = AdsSyncWriteReq(pAddr, ADSIGRP_SYM_RELEASEHND, 0, sizeof(lHdlVar), &lHdlVar);
 	if (nErr) std::cerr << "Error: AdsSyncWriteReq: " << nErr << '\n';
 
-	// Close the communication port
-	nErr = AdsPortClose();
-	if (nErr) std::cerr << "Error: AdsPortClose: " << nErr << '\n';
-
 	return nErr;
 }
 
@@ -48,21 +41,33 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
         size_(pAdsSymbolEntry->size),
 		type_(std::string(PADSSYMBOLTYPE(pAdsSymbolEntry))),
 		flags_(pAdsSymbolEntry->flags),
-        comment_(PADSSYMBOLCOMMENT(pAdsSymbolEntry))
+        comment_(PADSSYMBOLCOMMENT(pAdsSymbolEntry)),
+		dataType_(pAdsSymbolEntry->dataType)
 {
-//	TODO: Initialize dataType_
 //	std::cout << name_ << '\t' << PADSSYMBOLTYPE(pAdsSymbolEntry) << std::endl;
 }
 
 
-AdsVariable::AdsVariable(const AmsAddr &addr, const std::string name, const DataType &dataType) :
+AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 		addr_(addr),
-		name_(name),
-		type_(dataType.type()),
-		size_(dataType.size())
+		name_(name)
 {
-//	TODO: Initialize dataType_
-//	std::cout << name_ << '\t' << type_ << std::endl;
+	long    			  nErr = ADSERR_NOERR;
+	PAmsAddr 		      pAddr = &addr_;
+	char			  	  buffer[0xFFFF];
+
+	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_INFOBYNAMEEX, 0x0, sizeof(buffer), buffer, (unsigned long) name.size(), &(name.front()));
+	if (nErr) {
+		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
+	}
+	PAdsSymbolEntry pAdsSymbolEntry = (PAdsSymbolEntry)buffer;
+	iGroup_ 	= pAdsSymbolEntry->iGroup;
+	iOffs_		= pAdsSymbolEntry->iOffs;
+	size_		= pAdsSymbolEntry->size;
+	type_		= std::string(PADSSYMBOLTYPE(pAdsSymbolEntry));
+	flags_		= pAdsSymbolEntry->flags;
+	comment_	= PADSSYMBOLCOMMENT(pAdsSymbolEntry);
+	dataType_	= pAdsSymbolEntry->dataType;
 }
 
 py::bytes AdsVariable::valueAsByteArray() const
@@ -87,7 +92,7 @@ std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 			childName += '.';
 		}
 		childName += childPostfix;
-		res.emplace_back(addr_, childName, dataType.children(j));
+		res.emplace_back(addr_, childName);
 	}
     return res;
 }

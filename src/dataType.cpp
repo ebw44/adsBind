@@ -64,7 +64,7 @@ DataType::DataType(PAdsDatatypeEntry pDataType, size_t i, size_t j) :
 
 const DataType& DataType::children(size_t i) const
 {
-	return (children_[std::min(i, children_.size())]);
+	return (children_.at(i));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
