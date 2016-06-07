@@ -184,7 +184,8 @@ class Variable(object):
 
         return 0
 
-
+    def __repr__(self, *args, **kwargs):
+        return object.__repr__(self, *args, **kwargs) + " : '" + self.name + "'"
 
 
 

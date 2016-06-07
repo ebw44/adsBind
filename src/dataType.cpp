@@ -13,7 +13,7 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 		type_(PADSDATATYPETYPE(pDataType)),
 		size_(pDataType->size)
 {
-	for (int j = 1 ; j < pDataType->subItems; j++) {
+	for (int j = 0 ; j < pDataType->subItems; j++) {
 		children_.emplace_back(AdsDatatypeStructItem(pDataType, j));
 	}
 	if (pDataType->arrayDim > 0) {
@@ -64,7 +64,7 @@ DataType::DataType(PAdsDatatypeEntry pDataType, size_t i, size_t j) :
 
 const DataType& DataType::children(size_t i) const
 {
-	return (children_[i]);
+	return (children_[std::min(i, children_.size())]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
