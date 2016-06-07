@@ -11,21 +11,24 @@ class VariableExplorer(QtGui.QMainWindow):
         super(VariableExplorer, self).__init__()
         self.__createTreeWidgets(plc)
         self.__createConsole()
+        self.setWindowTitle("Variable explorer")
         self.resize(2000, 1500)
 
     
     def __createTreeWidgets(self, plc):
         self.variables, rootItem = Variable.getVariablesDeclaration(plc)
         model = VariableTreeModel(rootItem)
-        view = QtGui.QTreeView(self)
-        view.setModel(model)
-        self.setWindowTitle("Variable explorer")
-        view.setColumnWidth(0, 500)
-        view.setColumnWidth(1, 500)
-        view.setColumnWidth(2, 200)
-        view.setColumnWidth(3, 50)
-        view.setColumnWidth(4, 500)
-        self.setCentralWidget(view)
+        self.treeView = QtGui.QTreeView(self)
+        self.treeView.setModel(model)
+        self.treeView.setColumnWidth(0, 500)
+        self.treeView.setColumnWidth(1, 500)
+        self.treeView.setColumnWidth(2, 200)
+        self.treeView.setColumnWidth(3, 50)
+        self.treeView.setColumnWidth(4, 500)
+        self.treeView.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.treeView.setSelectionBehavior(QtGui.QAbstractItemView.SelectionBehavior.SelectItems)
+        self.treeView.customContextMenuRequested.connect(self._treeViewContext)
+        self.setCentralWidget(self.treeView)
         
     def __createConsole(self):   
         from qtconsole.rich_jupyter_widget import RichJupyterWidget
@@ -48,6 +51,23 @@ class VariableExplorer(QtGui.QMainWindow):
         self.addDockWidget(QtCore.Qt.DockWidgetArea.BottomDockWidgetArea, consoleDock)
         consoleDock.setWidget(ipython_widget)
         
+    def _treeViewContext(self, position):
+        indexes = self.treeView.selectedIndexes()
+        if len(indexes) > 0:
+            level = 0
+            index = indexes[0]
+            while index.parent().isValid():
+                index = index.parent()
+                level += 1
+
+        menu = QtGui.QMenu()
+        copyAction = menu.addAction(self.tr("Copy"))
+        
+        index = indexes[0]
+        action = menu.exec_(self.treeView.viewport().mapToGlobal(position))
+        if action == copyAction:
+            stringToCopy = str(index.data())
+            QtGui.QApplication.clipboard().setText(stringToCopy)              
     
 
 if __name__ == "__main__":
@@ -56,7 +76,7 @@ if __name__ == "__main__":
 
     addr =  [192, 168, 100, 49, 1, 1]   # simu
     # addr =  [192, 168, 100, 109, 1, 1]     # davy
-    # addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
+    addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
     # addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
     port = 851
     
