@@ -16,8 +16,8 @@ class VariableExplorer(QtGui.QMainWindow):
 
     
     def __createTreeWidgets(self, plc):
-        self.variables, rootItem = Variable.getVariablesDeclaration(plc)
-        model = VariableTreeModel(rootItem)
+        self.variables, self.rootItem = Variable.getVariablesDeclaration(plc)
+        model = VariableTreeModel(self.rootItem)
         self.treeView = QtGui.QTreeView(self)
         self.treeView.setModel(model)
         self.treeView.setColumnWidth(0, 500)
@@ -35,21 +35,26 @@ class VariableExplorer(QtGui.QMainWindow):
         from qtconsole.inprocess import QtInProcessKernelManager
         # Create an in-process kernel
         kernel_manager = QtInProcessKernelManager()
-        kernel_manager.start_kernel(show_banner=False)
+#         kernel_manager.start_kernel(show_banner=False)
+        kernel_manager.start_kernel(show_banner=True)
         kernel = kernel_manager.kernel
         kernel.gui = 'qt4'
         
-        ns = {"main":self, "dt": plc.dataTypes(), "v": self.variables}
+        ns = {"MW":self, "DT": plc.dataTypes(), "V": self.rootItem}
         kernel.shell.push(ns)
+        kernel.shell.run_cell("from PySide import QtGui, QtCore")
+        kernel.shell.run_cell("from collections import OrderedDict")
+        kernel.shell.run_cell("import matplotlib.pyplot as plt")
+        kernel.shell.run_cell("%matplotlib inline")
         kernel_client = kernel_manager.client()
         kernel_client.start_channels()
     
-        ipython_widget = RichJupyterWidget()
-        ipython_widget.kernel_manager = kernel_manager
-        ipython_widget.kernel_client = kernel_client
+        self.console = RichJupyterWidget()
+        self.console.kernel_manager = kernel_manager
+        self.console.kernel_client = kernel_client
         consoleDock = QtGui.QDockWidget("Console", self)
         self.addDockWidget(QtCore.Qt.DockWidgetArea.BottomDockWidgetArea, consoleDock)
-        consoleDock.setWidget(ipython_widget)
+        consoleDock.setWidget(self.console)
         
     def _treeViewContext(self, position):
         indexes = self.treeView.selectedIndexes()
@@ -73,7 +78,7 @@ class VariableExplorer(QtGui.QMainWindow):
 def createPLC():
     addr =  [192, 168, 100, 49, 1, 1]   # simu
     # addr =  [192, 168, 100, 109, 1, 1]     # davy
-#     addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
+    addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
     # addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
     port = 851
     
@@ -93,6 +98,11 @@ if __name__ == "__main__":
     plc = createPLC()
 
     app = QtGui.QApplication(sys.argv)
+    # If we need/want to change the font. We could use a styleSheet
+#     font = QtGui.QFont()
+#     font.setFamily(font.defaultFamily())
+#     app.setFont(font)
+
     mainWindow = VariableExplorer(plc)
     mainWindow.show()
 

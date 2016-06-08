@@ -1,4 +1,4 @@
-from struct import unpack, calcsize
+from struct import unpack
 from collections import OrderedDict
 
 class Variable(object):
@@ -60,6 +60,12 @@ class Variable(object):
         return self._value()
     
     @property
+    def typeFormat(self):
+        if self._frt is None:
+            self.frt = ''.join(x.typeFormat for x in self.children)
+        return self._frt
+    
+    @property
     def isPersistent(self):
         return self._isPersistent
     
@@ -88,7 +94,14 @@ class Variable(object):
               
     def __init__(self, plcDataType, adsVar = None, parent = None, name = None):
         self._plcDataType = plcDataType
-        self.parent = parent
+        self.parent = parent            
+        self._name = None
+        self._fullName = None
+        self._comment = None
+        self.type = None
+        self._isPersistent = False
+        self._frt = None            # format of the data
+        
         self.__setAdsVar(adsVar)
         if name is not None:
             self._name = name
@@ -115,34 +128,42 @@ class Variable(object):
             self._isPersistent = self._adsVar.isPersistent()
         else:
             self._children = []
-            self._value = lambda: "..." 
-            self._comment = ""
-            self.type = ""
-            self._isPersistent = False
+            self._value = lambda: None
+
         
     def __createAdsVarLink(self):
         '''
         Create function to get values from adsVariable
         '''
         self.type = self._adsVar.type()
-        # Check if the type is just an enum
+        
+        # Check the datatype
         try :
             dt = self._plcDataType[self.type]
-            if dt.type() in self.__typeMapping.keys():
-                self.type = dt.type()
         except KeyError as e:
             pass
+        else:
+            dtType = dt.type()
+            if dtType in self.__typeMapping.keys():
+                if (dt.nSubItems() == 0 ):  # type is just an enum
+                    self.type = dtType
+                else:                       # case of array of base data type
+                    self._frt = dt.nSubItems()*self.__typeMapping[dtType]
+#             else:
+#                 print dt.name(), "  /  ", dt.type(), dt.nSubItems()
+                    
         if self.type in self.__typeMapping.keys():
-            frt = self.__typeMapping[self.type]
+            self._frt = self.__typeMapping[self.type]
             def getValue():
                 data = self._adsVar.valueAsByteArray()
-                res = unpack(int(self._adsVar.size()/calcsize(frt))*frt, data)
+                res = unpack(self._frt, data)
                 return res[0]
             self._value = getValue
             self._children= []
         elif self.type[:5] == "ARRAY":
             self._value = lambda : "..."
         elif self.type[:6] == "STRING":
+            self._frt = self._adsVar.size()*b'c'
             def getValue():
                 data = self._adsVar.valueAsByteArray()
                 return data.split('\x00')[0]
@@ -154,15 +175,15 @@ class Variable(object):
 
     def __createChildAttribut(self, child):
         if '[' in child.name:
-            setattr(self, 'Child_' + child.name.split(']')[0].split('[')[-1], child)
+            setattr(self, 'element_' + child.name.replace(']', '').replace('[', ''), child)
         else:
-            setattr(self, 'Child_' + child.name, child)
+            setattr(self, child.name, child)
 
     def __createChildren(self):
         '''
         Create the list of children
         '''
-        if self.__hasChildren():
+        if self.__hasAdsChildren():
             try :
                 dt = self._plcDataType[self.type]
             except KeyError as e:
@@ -170,8 +191,8 @@ class Variable(object):
                 print "Cannot create children for '" + self.fullName +"' of size " +str(size)+  " and type '"+ self.type +"'"
                 self._children = []
                 return
-            if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
-                dt = self._plcDataType[dt.name()[13:]]
+#             if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
+#                 dt = self._plcDataType[dt.name()[13:]]
             adsChildren = self._adsVar.children(dt)
             # We need self._children not to be None to avoid recursive call
             self._children = []
@@ -190,7 +211,7 @@ class Variable(object):
         else:
             self._children = []
 
-    def __hasChildren(self):
+    def __hasAdsChildren(self):
         if self._adsVar is not None and self._adsVar.size() == 0:
             return False
         elementType = self.type
@@ -216,6 +237,5 @@ class Variable(object):
 
     def __repr__(self, *args, **kwargs):
         return object.__repr__(self, *args, **kwargs) + " : '" + self.name + "'"
-
 
 
