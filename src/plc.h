@@ -23,6 +23,7 @@ public:
 	std::tuple<unsigned short, unsigned short> status() { updateStatus();
 								return std::make_tuple(adsState_, deviceState_); }
 	std::vector<AdsVariable>    variables() 		{ return variables_; }
+	std::array<uint8_t, 6>      AmsNetId() const;
 	py::bytes                   symbols() const     { return std::string(symbols_.data(), symbols_.size()); }
 	py::bytes                   dataTypeChar() const     { return std::string(dataTypeChar_.data(), dataTypeChar_.size()); }
 	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }

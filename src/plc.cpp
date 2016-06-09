@@ -74,6 +74,16 @@ void PLC::updateStatus()
 }
 
 
+std::array<uint8_t, 6> PLC::AmsNetId() const
+{
+	std::array<uint8_t, 6> res;
+    for (int i = 0; i < 6; i++) {
+        res[i] = addr_.netId.b[i];
+    }
+	return res;
+}
+
+
 long PLC::queryVariablesDeclaration()
 {
 //	assert(false);
@@ -161,6 +171,7 @@ void init_PLC(py::module &m) {
 		.def(py::init<const std::array<uint8_t, 6>  &, unsigned short >())
         .def("status", &PLC::status)
         .def("variables", &PLC::variables)
+        .def("AmsNetId", &PLC::AmsNetId)
         .def("symbols", &PLC::symbols)
         .def("dataTypes", &PLC::dataTypes)
         .def("queryVariablesDeclaration", &PLC::queryVariablesDeclaration)

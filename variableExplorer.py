@@ -11,17 +11,64 @@ class VariableExplorer(QtGui.QMainWindow):
         self.plc = plc
         super(VariableExplorer, self).__init__()
         self.__createTreeWidgets(plc)
-        self.__createConsole()
-        self.setWindowTitle("Variable explorer")
+        self.__createConsole()              # NB: We need to comment this line to get completion in pydev debug console
+        self.__createBars()
+        self.setWindowTitle("Variable explorer " + '.'.join((str(x) for x in plc.AmsNetId())))
         self.resize(2000, 1500)
+        self.__createSignals()
 
+    def filterSwitch(self, checked):
+        if checked:
+            self.treeView.setModel(self.__persistentTreeModel)
+        else:
+            self.treeView.setModel(self.__treeModel)
+    
+    def filterPersistent(self):
+        self.treeView.setModel(self.__persistentTreeModel)
+
+    def noFilter(self):
+        self.treeView.setModel(self.__treeModel)
+        
+    def __createSignals(self):
+        QtCore.QObject.connect(self.__persistenFilterAction, QtCore.SIGNAL(("triggered(bool)")), self.filterSwitch)
+        
+    def __createBars(self):
+        # TODO: Status bar
+        self.statusBar().showMessage('Ready')
+        
+        # Actions
+        exitAction = QtGui.QAction('&Exit', self)
+        exitAction.setShortcut('Ctrl+Q')
+        exitAction.setStatusTip('Exit application')
+        exitAction.triggered.connect(self.close)
+        self.__persistenFilterAction = QtGui.QAction('&Persistent', self)
+        self.__persistenFilterAction.setCheckable(True)
+        self.__persistenFilterAction.setChecked(False)
+        
+        # Menu bar
+        menubar = self.menuBar()
+        fileMenu = menubar.addMenu('&File')
+        fileMenu.addAction(exitAction)
+        
+        # Tool bar
+        self.toolbar = self.addToolBar('Toolbar')
+        self.b = self.toolbar.addAction(self.__persistenFilterAction)
+        self.a = self.__persistenFilterAction
+        
     
     def __createTreeWidgets(self, plc):
         self.variables, self.rootItem = Variable.getVariablesDeclaration(plc)
-        self.persistentVar = self.rootItem.getPersistentChildren(1)
-        model = VariableTreeModel(self.rootItem)
+        # create a tree model for the persistent variables
+        self.persistentVar = self.rootItem.getPersistentChildren(1)     # just look into the first level
+        self.persistentRoot = Variable(plc.dataTypes(), None, None, "PersistentRootItem")
+        # we need to do a copy of the first level persistant variables.
+        # NB: we don't create comment parent like in Variable.getVariablesDeclaration. But we should if there is lot of persistent variables
+        [Variable(plc.dataTypes(), child._adsVar, self.persistentRoot) for child in self.persistentVar]
+        self.__treeModel = VariableTreeModel(self.rootItem)
+        self.__persistentTreeModel = VariableTreeModel(self.persistentRoot)
+        
         self.treeView = QtGui.QTreeView(self)
-        self.treeView.setModel(model)
+        self.treeView.setModel(self.__treeModel)
         self.treeView.setColumnWidth(0, 500)
         self.treeView.setColumnWidth(1, 500)
         self.treeView.setColumnWidth(2, 200)
@@ -86,7 +133,7 @@ class VariableExplorer(QtGui.QMainWindow):
 def createPLC():
     addr =  [192, 168, 100, 49, 1, 1]   # simu
     # addr =  [192, 168, 100, 109, 1, 1]     # davy
-    addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
+#     addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
     # addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
     port = 851
     
