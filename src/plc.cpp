@@ -131,6 +131,12 @@ long PLC::queryVariablesDeclaration()
     return nErr;
 }
 
+AdsVariable PLC::createVariable(std::string	name_, unsigned long iGroup, unsigned long	iOffs, unsigned long size) const
+{
+	return AdsVariable(addr_, name_, iGroup, iOffs, size);
+}
+
+using namespace std;
 
 void PLC::test()
 {
@@ -151,5 +157,6 @@ void init_PLC(py::module &m) {
         .def("symbols", &PLC::symbols)
         .def("dataTypes", &PLC::dataTypes)
         .def("queryVariablesDeclaration", &PLC::queryVariablesDeclaration)
+        .def("createVariable", &PLC::createVariable)
         .def("test", &PLC::test);
 }

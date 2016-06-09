@@ -22,6 +22,10 @@ public:
 	const std::string&	   comment()		   const { return comment_; }
 	const std::string&     type()  	           const { return type_; }
 	uint32_t         	   size()  	 	       const { return size_; }
+	uint32_t         	   flags() 	 	       const { return flags_; }
+	uint32_t         	   hashValue() 	       const { return hashValue_; }
+	uint32_t         	   typeHashValue()     const { return typeHashValue_; }
+	uint32_t         	   dataType() 	       const { return dataType_; }
 	size_t   			   nSubItems()         const { return children_.size(); }
 	const DataType&        children(size_t)    const;
 
@@ -32,6 +36,10 @@ private:
 	std::string				type_;
 	std::string				comment_;
 	uint32_t         	 	size_;
+	uint32_t				flags_;
+	uint32_t	        	hashValue_;
+	uint32_t	        	typeHashValue_;
+	uint32_t	        	dataType_;
 
 };
 

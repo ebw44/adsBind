@@ -28,6 +28,7 @@ public:
 	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
 
 	long						queryVariablesDeclaration();
+	AdsVariable 				PLC::createVariable(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size) const;
 
 	void						test();
 

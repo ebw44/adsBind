@@ -174,10 +174,8 @@ class Variable(object):
         
 
     def __createChildAttribut(self, child):
-        if '[' in child.name:
-            setattr(self, 'element_' + child.name.replace(']', '').replace('[', ''), child)
-        else:
-            setattr(self, child.name, child)
+        if not hasattr(self, child.name):            
+            setattr(self, child.name.replace(']', '').replace('[', '').replace(',', '_'), child)
 
     def __createChildren(self):
         '''
@@ -191,7 +189,8 @@ class Variable(object):
                 print "Cannot create children for '" + self.fullName +"' of size " +str(size)+  " and type '"+ self.type +"'"
                 self._children = []
                 return
-#             if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
+            if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
+                print self._fullName
 #                 dt = self._plcDataType[dt.name()[13:]]
             adsChildren = self._adsVar.children(dt)
             # We need self._children not to be None to avoid recursive call

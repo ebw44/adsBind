@@ -16,11 +16,17 @@ class AdsVariable {
     public:
         AdsVariable(const AmsAddr &addr, std::string name);
         AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry);
+        AdsVariable::AdsVariable(const AmsAddr &addr, std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size);
 		const std::string	   &name()       	   const { return name_; }
-		bool  			 	   isPersistent()	   const { return flags_ & ADSSYMBOLFLAG_PERSISTENT;}
+		bool  			 	   isPersistent()	   const { return (flags_ & ADSSYMBOLFLAG_PERSISTENT) != 0;}
+		bool  			 	   isReference()	   const { return (flags_ & ADSSYMBOLFLAG_REFERENCETO) != 0;}
+		bool  			 	   isReadOnly()	       const { return (flags_ & ADSSYMBOLFLAG_READONLY) != 0;}
 		const std::string	   &comment()		   const { return comment_; }
 		const std::string	   &type()  	       const { return type_; }
+		unsigned	long	   dataType()  	       const { return dataType_; }
 		unsigned	long	   size()  	 	       const { return size_; }
+		unsigned	long	   group()  	 	       const { return iGroup_; }
+		unsigned	long	   offset()  	 	       const { return iOffs_; }
 
 
         py::bytes    	        valueAsByteArray() const;

@@ -11,7 +11,11 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 		name_(PADSDATATYPENAME(pDataType)),
 		comment_(PADSDATATYPECOMMENT(pDataType)),
 		type_(PADSDATATYPETYPE(pDataType)),
-		size_(pDataType->size)
+		size_(pDataType->size),
+		flags_(pDataType->flags),
+		hashValue_(pDataType->hashValue),
+		typeHashValue_(pDataType->typeHashValue),
+		dataType_(pDataType->dataType)
 {
 	for (int j = 0 ; j < pDataType->subItems; j++) {
 		children_.emplace_back(AdsDatatypeStructItem(pDataType, j));
@@ -42,7 +46,11 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 
 DataType::DataType(PAdsDatatypeEntry pDataType, size_t i) :
 		comment_(""),
-		type_(PADSDATATYPETYPE(pDataType))
+		type_(PADSDATATYPETYPE(pDataType)),
+		flags_(pDataType->flags),
+		hashValue_(pDataType->hashValue),
+		typeHashValue_(pDataType->typeHashValue),
+		dataType_(pDataType->dataType)
 {
 	PAdsDatatypeArrayInfo pArrayInfo = PADSDATATYPEARRAYINFO(pDataType);
 	size_ = pDataType->size/pArrayInfo->elements;
@@ -53,7 +61,11 @@ DataType::DataType(PAdsDatatypeEntry pDataType, size_t i) :
 
 DataType::DataType(PAdsDatatypeEntry pDataType, size_t i, size_t j) :
 		comment_(""),
-		type_(PADSDATATYPETYPE(pDataType))
+		type_(PADSDATATYPETYPE(pDataType)),
+		flags_(pDataType->flags),
+		hashValue_(pDataType->hashValue),
+		typeHashValue_(pDataType->typeHashValue),
+		dataType_(pDataType->dataType)
 {
 	PAdsDatatypeArrayInfo pArrayInfo = PADSDATATYPEARRAYINFO(pDataType);
 	size_ = pDataType->size/pArrayInfo->elements;
@@ -77,6 +89,10 @@ void init_DataType(py::module &m) {
         .def("comment", &DataType::comment)
         .def("type", &DataType::type)
         .def("size", &DataType::size)
+        .def("flags", &DataType::flags)
+        .def("hashValue", &DataType::hashValue)
+        .def("typeHashValue", &DataType::typeHashValue)
+        .def("dataType", &DataType::dataType)
         .def("nSubItems", &DataType::nSubItems)
         .def("children", &DataType::children);
 }

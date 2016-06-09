@@ -64,8 +64,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 
 
 AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
-		addr_(addr),
-		name_(name)
+		addr_(addr)
 {
 	long    			  nErr = ADSERR_NOERR;
 	PAmsAddr 		      pAddr = &addr_;
@@ -76,6 +75,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
 	}
 	PAdsSymbolEntry pAdsSymbolEntry = (PAdsSymbolEntry)buffer;
+	name_       = PADSSYMBOLNAME(pAdsSymbolEntry);
 	iGroup_ 	= pAdsSymbolEntry->iGroup;
 	iOffs_		= pAdsSymbolEntry->iOffs;
 	size_		= pAdsSymbolEntry->size;
@@ -84,6 +84,18 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 	comment_	= PADSSYMBOLCOMMENT(pAdsSymbolEntry);
 	dataType_	= pAdsSymbolEntry->dataType;
 }
+
+
+AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iGroup, unsigned long	iOffs, unsigned long size):
+		addr_(addr),
+		name_(name),
+		iGroup_(iGroup),
+        iOffs_(iOffs),
+        size_(size)
+{
+// TODO: initialize everything else.
+}
+
 
 py::bytes AdsVariable::valueAsByteArray() const
 {
@@ -109,6 +121,13 @@ std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 		}
 		childName += childPostfix;
 		res.emplace_back(addr_, childName);
+//		auto dt = dataType.children(j).type();
+//		if (dt.compare(0, 9, "REFERENCE") == 0) {
+//			std::cout << childName << " / " << "X" << " / " << dt
+//					<< "  / / " << res.back().type() << " / " << res.back().size() ;
+//			std::cout << " / " <<  std::hex << res.back().group() << " / " << res.back().offset()
+//							<< std::endl;
+//		}
 	}
     return res;
 }
@@ -125,8 +144,13 @@ void init_variable(py::module &m) {
         .def("name", &AdsVariable::name)
         .def("comment", &AdsVariable::comment)
         .def("type", &AdsVariable::type)
+        .def("dataType", &AdsVariable::dataType)
         .def("size", &AdsVariable::size)
+        .def("group", &AdsVariable::group)
+        .def("offset", &AdsVariable::offset)
     	.def("isPersistent", &AdsVariable::isPersistent)
+    	.def("isReference", &AdsVariable::isReference)
+    	.def("isReadOnly", &AdsVariable::isReadOnly)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
         .def("children", &AdsVariable::children);
 }

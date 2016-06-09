@@ -8,6 +8,7 @@ from variableTreeModel import VariableTreeModel
 class VariableExplorer(QtGui.QMainWindow):
     
     def __init__(self, plc):
+        self.plc = plc
         super(VariableExplorer, self).__init__()
         self.__createTreeWidgets(plc)
         self.__createConsole()
@@ -17,6 +18,7 @@ class VariableExplorer(QtGui.QMainWindow):
     
     def __createTreeWidgets(self, plc):
         self.variables, self.rootItem = Variable.getVariablesDeclaration(plc)
+        self.persistentVar = self.rootItem.getPersistentChildren(1)
         model = VariableTreeModel(self.rootItem)
         self.treeView = QtGui.QTreeView(self)
         self.treeView.setModel(model)
@@ -44,8 +46,9 @@ class VariableExplorer(QtGui.QMainWindow):
         kernel.shell.push(ns)
         kernel.shell.run_cell("from PySide import QtGui, QtCore")
         kernel.shell.run_cell("from collections import OrderedDict")
+        kernel.shell.run_cell("from struct import unpack")
         kernel.shell.run_cell("import matplotlib.pyplot as plt")
-        kernel.shell.run_cell("%matplotlib inline")
+        kernel.shell.run_cell("%matplotlib inline") 
         kernel_client = kernel_manager.client()
         kernel_client.start_channels()
     
@@ -72,7 +75,12 @@ class VariableExplorer(QtGui.QMainWindow):
         action = menu.exec_(self.treeView.viewport().mapToGlobal(position))
         if action == copyAction:
             stringToCopy = str(index.data())
-            QtGui.QApplication.clipboard().setText(stringToCopy)              
+            QtGui.QApplication.clipboard().setText(stringToCopy)
+            
+    def closeEvent(self, event):
+        # TODO: investigate why we need this manual del.
+        del(self.plc)
+        event.accept()         
     
 
 def createPLC():
