@@ -3,6 +3,7 @@
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
 #include <pybind11/stl.h>
+#include "adsTools.h"
 
 
 long getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
@@ -14,20 +15,20 @@ long getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* d
 	// Get the handle of the PLC-variable
 	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar.size(), &(szVar.front()));
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 		return nErr;
 	}
 
 	// Read the value of a PLC-variable, via handle
 	nErr = AdsSyncReadReq( pAddr, ADSIGRP_SYM_VALBYHND, lHdlVar, dataLength, data );
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 		return nErr;
 	}
 
 	// Release the handle of the PLC-variable
 	nErr = AdsSyncWriteReq(pAddr, ADSIGRP_SYM_RELEASEHND, 0, sizeof(lHdlVar), &lHdlVar);
-	if (nErr) std::cerr << "Error: AdsSyncWriteReq: " << nErr << '\n';
+	if (nErr) std::cerr << ErrorCodeToString(nErr);
 
 	return nErr;
 }
@@ -40,7 +41,7 @@ long getValue(AmsAddr addr, unsigned long indexGroup, unsigned long indexOffset,
 	// Read the value of a PLC-variable, via handle
 	nErr = AdsSyncReadReq(pAddr, indexGroup, indexOffset, dataLength, data);
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 		return nErr;
 	}
 
@@ -72,7 +73,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 
 	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_INFOBYNAMEEX, 0x0, sizeof(buffer), buffer, (unsigned long) name.size(), &(name.front()));
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadWriteReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 	}
 	PAdsSymbolEntry pAdsSymbolEntry = (PAdsSymbolEntry)buffer;
 	name_       = PADSSYMBOLNAME(pAdsSymbolEntry);

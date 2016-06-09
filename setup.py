@@ -24,7 +24,7 @@ cpp_args = ['-shared', '-std=c++11', '-stdlib=libc++', '-mmacosx-version-min=10.
 ext_modules = [
     Extension(
         'ads',
-        ['src/ads.cpp', 'src/plc.cpp', 'src/variable.cpp', 'src/dataType.cpp'],
+        ['src/ads.cpp', 'src/plc.cpp', 'src/variable.cpp', 'src/dataType.cpp', 'src/adsTools.cpp'],
         include_dirs=[
             # Path to pybind11 headers
             get_pybind_include(),

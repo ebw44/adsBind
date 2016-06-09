@@ -2,6 +2,7 @@
 
 #include <iostream>
 
+#include "adsTools.h"
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
 
@@ -31,7 +32,7 @@ void _status(AmsAddr addr, unsigned short &adsState, unsigned short &deviceState
 
 	nErr = AdsSyncReadStateReq(pAddr, &adsState, &deviceState);
 	if (nErr)
-		std::cerr << "Error: AdsSyncReadStateReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 	else
 	{
 		std::cout << "AdsState: " << adsState << '\n';
@@ -57,7 +58,7 @@ PLC::~PLC()
 
 	// Close communication port
 	nErr = AdsPortClose();
-	if (nErr) std::cerr << "Error: AdsPortClose: " << nErr << '\n';
+	if (nErr) std::cerr << ErrorCodeToString(nErr) ;
 
 	std::cout << "PLC ";
 	for( int i = 0 ; i < 6 ; i ++ ){
@@ -85,7 +86,7 @@ long PLC::queryVariablesDeclaration()
 	// Read the length of the variable declaration
 	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOADINFO2, 0x0, sizeof(tAdsSymbolUploadInfo), &tAdsSymbolUploadInfo);
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 		return nErr;
 	}
 //	std::cout << "PLC contains " << tAdsSymbolUploadInfo.nSymbols  << " symbols."<< std::endl;
@@ -96,7 +97,7 @@ long PLC::queryVariablesDeclaration()
 	// Read information about the PLC variables
 	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_UPLOAD, 0, tAdsSymbolUploadInfo.nSymSize, symbols_.data());
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 		return nErr;
 	}
 
@@ -105,7 +106,7 @@ long PLC::queryVariablesDeclaration()
 	// Read information about the dataTypes
 	nErr = AdsSyncReadReq(pAddr, ADSIGRP_SYM_DT_UPLOAD, 0, tAdsSymbolUploadInfo.nDatatypeSize, dataTypeChar_.data());
 	if (nErr) {
-		std::cerr << "Error: AdsSyncReadReq: " << nErr << '\n';
+		std::cerr << ErrorCodeToString(nErr) ;
 		return nErr;
 	}
 
@@ -131,12 +132,18 @@ long PLC::queryVariablesDeclaration()
     return nErr;
 }
 
-AdsVariable PLC::createVariable(std::string	name_, unsigned long iGroup, unsigned long	iOffs, unsigned long size) const
+
+AdsVariable PLC::createVariableFromName(std::string	name) const
 {
-	return AdsVariable(addr_, name_, iGroup, iOffs, size);
+	return AdsVariable(addr_, name);
 }
 
-using namespace std;
+
+AdsVariable PLC::createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size) const
+{
+	return AdsVariable(addr_, name, iGroup, iOffs, size);
+}
+
 
 void PLC::test()
 {
@@ -157,6 +164,7 @@ void init_PLC(py::module &m) {
         .def("symbols", &PLC::symbols)
         .def("dataTypes", &PLC::dataTypes)
         .def("queryVariablesDeclaration", &PLC::queryVariablesDeclaration)
-        .def("createVariable", &PLC::createVariable)
+        .def("createVariableFromName", &PLC::createVariableFromName)
+        .def("createVariableFromIndex", &PLC::createVariableFromIndex)
         .def("test", &PLC::test);
 }
