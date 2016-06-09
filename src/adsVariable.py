@@ -60,6 +60,20 @@ class Variable(object):
         return self._value()
     
     @property
+    def group(self):
+        if self._adsVar is not None:
+            return hex(self._adsVar.group())
+        else:
+            return None
+    
+    @property
+    def offset(self):
+        if self._adsVar is not None:
+            return hex(self._adsVar.offset())
+        else:
+            return None    
+    
+    @property
     def typeFormat(self):
         if self._frt is None:
             self.frt = ''.join(x.typeFormat for x in self.children)

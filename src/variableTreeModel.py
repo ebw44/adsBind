@@ -7,11 +7,14 @@ class VariableTreeModel(QtCore.QAbstractItemModel):
     
     def __init__(self, rootItem, parent=None):
         super(VariableTreeModel, self).__init__(parent)
-        self.columnsName = [("Name", "name"), ("Type", "type"), ("Value", "value"), 
-                            ("Persistent" , "isPersistent"),
-                                        ("Comment", "comment"), ("Full name", "fullName")]
+        self.columnsName = [("Name", "name", 350), ("Type", "type", 500), ("Value", "value", 70), 
+                            ("Persistent" , "isPersistent", 70),
+                            ("Group", "group", 90), ("Offset", "offset", 110), 
+                                        ("Comment", "comment", 400), ("Full name", "fullName", 500)]
         self.rootItem = rootItem
     
+    def getColumnsDefaultWidth(self):
+        return [x[2] for x in self.columnsName]
         
     def columnCount(self, parent):
         return len(self.columnsName)

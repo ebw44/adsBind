@@ -15,7 +15,9 @@ class VariableExplorer(QtGui.QMainWindow):
         self.__createConsole()              # NB: We need to comment this line to get completion in pydev debug console
         self.__createBars()
         self.setWindowTitle("Variable explorer " + '.'.join((str(x) for x in plc.AmsNetId())))
-        self.resize(2000, 1500)
+        # Try to setup the size from the treeview prop
+        colWidths = [self.treeView.columnWidth(i) for i in range(self.treeView.model().columnCount(None))]
+        self.resize(min(2500, sum(colWidths)+35), 1500)
         self.__createSignals()
 
     def filterSwitch(self, checked):
@@ -72,11 +74,9 @@ class VariableExplorer(QtGui.QMainWindow):
         
         self.treeView = QtGui.QTreeView(self)
         self.treeView.setModel(self.__treeModel)
-        self.treeView.setColumnWidth(0, 500)
-        self.treeView.setColumnWidth(1, 500)
-        self.treeView.setColumnWidth(2, 200)
-        self.treeView.setColumnWidth(3, 50)
-        self.treeView.setColumnWidth(4, 500)
+        # get the default columns width fromt the tree model
+        colWidth = self.__treeModel.getColumnsDefaultWidth()
+        [self.treeView.setColumnWidth(i, w) for i, w in enumerate(colWidth)]
         self.treeView.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.treeView.setSelectionBehavior(QtGui.QAbstractItemView.SelectionBehavior.SelectItems)
         self.treeView.customContextMenuRequested.connect(self._treeViewContext)
