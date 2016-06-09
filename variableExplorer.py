@@ -9,6 +9,7 @@ class VariableExplorer(QtGui.QMainWindow):
     
     def __init__(self, plc):
         self.plc = plc
+        self._persistentSearchDepth = 1              # just look into the first level
         super(VariableExplorer, self).__init__()
         self.__createTreeWidgets(plc)
         self.__createConsole()              # NB: We need to comment this line to get completion in pydev debug console
@@ -20,8 +21,10 @@ class VariableExplorer(QtGui.QMainWindow):
     def filterSwitch(self, checked):
         if checked:
             self.treeView.setModel(self.__persistentTreeModel)
+            self.statusBar().showMessage("Search for persistent variable only until depth level " + str(self._persistentSearchDepth))
         else:
             self.treeView.setModel(self.__treeModel)
+            self.statusBar().showMessage('Ready')
     
     def filterPersistent(self):
         self.treeView.setModel(self.__persistentTreeModel)
@@ -59,7 +62,7 @@ class VariableExplorer(QtGui.QMainWindow):
     def __createTreeWidgets(self, plc):
         self.variables, self.rootItem = Variable.getVariablesDeclaration(plc)
         # create a tree model for the persistent variables
-        self.persistentVar = self.rootItem.getPersistentChildren(1)     # just look into the first level
+        self.persistentVar = self.rootItem.getPersistentChildren(self._persistentSearchDepth)
         self.persistentRoot = Variable(plc.dataTypes(), None, None, "PersistentRootItem")
         # we need to do a copy of the first level persistant variables.
         # NB: we don't create comment parent like in Variable.getVariablesDeclaration. But we should if there is lot of persistent variables
