@@ -1,4 +1,4 @@
-from struct import unpack
+from struct import unpack, calcsize
 from collections import OrderedDict
 
 class Variable(object):
@@ -6,13 +6,13 @@ class Variable(object):
     __typeMapping = {"BOOL":b'?',         
                "SINT":b'b',               "BYTE":b'B', 
                "INT":b'h',                "WORD":b'H', "UINT":b'H',
-               "DINT":b'i',               "DWORD":b'I', "UDINT":b'L',
+               "DINT":b'i',               "DWORD":b'I', "UDINT":b'L',       "PVOID":b'L', 
                "LINT":b'q',               "ULINT":b'Q',
                "REAL":b'f',
                "LREAL":b'd', 
                 "TIME":b'I'
                }
-    __typeIgnore = ["PVOID", "OTCID"]
+    __typeIgnore = ["OTCID"]
     
     
     @classmethod
@@ -71,12 +71,22 @@ class Variable(object):
         if self._adsVar is not None:
             return hex(self._adsVar.offset())
         else:
-            return None    
+            return None
     
     @property
     def typeFormat(self):
         if self._frt is None:
-            self.frt = ''.join(x.typeFormat for x in self.children)
+            childType = [x._frt for x in self.children]
+            if None in childType:
+                return None
+            frt = ''.join(childType)
+            if calcsize(frt) == self.size:
+                self._frt = frt
+            elif self.size > 0:
+                print self.name, "\t/", self.type, "\t/", frt, "/", calcsize(frt), self.size
+                self._frt = frt
+            else :
+                pass
         return self._frt
     
     @property
@@ -115,6 +125,7 @@ class Variable(object):
         self.type = None
         self._isPersistent = False
         self._frt = None            # format of the data
+        self.size = None            # size of the data
         
         self.__setAdsVar(adsVar)
         if name is not None:
@@ -150,6 +161,7 @@ class Variable(object):
         Create function to get values from adsVariable
         '''
         self.type = self._adsVar.type()
+        self.size = self._adsVar.size()
         
         # Check the datatype
         try :
@@ -176,7 +188,7 @@ class Variable(object):
             self._children= []
         elif self.type[:5] == "ARRAY":
             self._value = lambda : "..."
-        elif self.type[:6] == "STRING":
+        elif self.type[:6] == "STRING" or self.type == "Tc2_System.T_MaxString":
             self._frt = self._adsVar.size()*b'c'
             def getValue():
                 data = self._adsVar.valueAsByteArray()
@@ -184,6 +196,7 @@ class Variable(object):
             self._value = getValue
             self._children= []
         else:
+            self._frt = None
             self._value = lambda : "..."
         
 

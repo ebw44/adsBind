@@ -7,14 +7,14 @@ from variableTreeModel import VariableTreeModel
 
 class VariableExplorer(QtGui.QMainWindow):
     
-    def __init__(self, plc):
-        self.plc = plc
+    def __init__(self, plcs):
+        self.plcs = plcs
         self._persistentSearchDepth = 1              # just look into the first level
         super(VariableExplorer, self).__init__()
-        self.__createTreeWidgets(plc)
+        [self.__createTreeWidgets(plc) for plc in self.plcs]
         self.__createConsole()              # NB: We need to comment this line to get completion in pydev debug console
         self.__createBars()
-        self.setWindowTitle("Variable explorer " + '.'.join((str(x) for x in plc.AmsNetId())))
+        self.setWindowTitle("Variable explorer " + '.'.join((str(x) for x in self.plcs[0].AmsNetId())))
         # Try to setup the size from the treeview prop
         colWidths = [self.treeView.columnWidth(i) for i in range(self.treeView.model().columnCount(None))]
         self.resize(min(2500, sum(colWidths)+35), 1500)
@@ -92,7 +92,7 @@ class VariableExplorer(QtGui.QMainWindow):
         kernel = kernel_manager.kernel
         kernel.gui = 'qt4'
         
-        ns = {"MW":self, "DT": plc.dataTypes(), "V": self.rootItem}
+        ns = {"MW":self, "DT": self.plcs[0].dataTypes(), "V": self.rootItem}
         kernel.shell.push(ns)
         kernel.shell.run_cell("from PySide import QtGui, QtCore")
         kernel.shell.run_cell("from collections import OrderedDict")
@@ -102,7 +102,7 @@ class VariableExplorer(QtGui.QMainWindow):
         kernel_client = kernel_manager.client()
         kernel_client.start_channels()
     
-        self.console = RichJupyterWidget()
+        self.console = RichJupyterWidget()      # we can use font_size = 10 to change the font size.
         self.console.kernel_manager = kernel_manager
         self.console.kernel_client = kernel_client
         consoleDock = QtGui.QDockWidget("Console", self)
@@ -129,18 +129,18 @@ class VariableExplorer(QtGui.QMainWindow):
             
     def closeEvent(self, event):
         # TODO: investigate why we need this manual del.
-        del(self.plc)
+        del(self.plcs)
         event.accept()         
     
 
 def createPLC():
     addr =  [192, 168, 100, 49, 1, 1]   # simu
-    # addr =  [192, 168, 100, 109, 1, 1]     # davy
+#     addr =  [192, 168, 100, 109, 1, 1]     # davy
 #     addr =  [5, 37, 125, 124, 1, 1]     # Beckhoff 31
-    # addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
-    port = 851
+    addr =  [192, 168, 11, 32, 1, 1]     # Beckhoff 32 CX-0C0546
+    ports = [851]
     
-    return ads.PLC(addr, port)
+    return [ads.PLC(addr, port) for port in ports]
 
 def profile():
     plc = createPLC()
@@ -153,7 +153,7 @@ if __name__ == "__main__":
 
     import sys
     
-    plc = createPLC()
+    plcs = createPLC()
 
     app = QtGui.QApplication(sys.argv)
     # If we need/want to change the font. We could use a styleSheet
@@ -161,10 +161,11 @@ if __name__ == "__main__":
 #     font.setFamily(font.defaultFamily())
 #     app.setFont(font)
 
-    mainWindow = VariableExplorer(plc)
+    mainWindow = VariableExplorer(plcs)
     mainWindow.show()
 
     # TODO: understand why the qtconsole (or the kernel) prevent the destruction of plc
     res = app.exec_()
-    del(plc)
+    for plc in plcs:
+        del(plc)
     sys.exit(res)
