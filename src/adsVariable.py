@@ -16,11 +16,11 @@ class Variable(object):
     
     
     @classmethod
-    def getVariablesDeclaration(cls, plc):
+    def getVariablesDeclaration(cls, plc, rootName):
         plc.queryVariablesDeclaration()
         adsVariables = plc.variables()
         plcDataType = plc.dataTypes()
-        rootItem = cls(plcDataType, None, None, "RootItem")
+        rootItem = cls(plcDataType, None, None, rootName)
         nDot = 0
         variables = {}
         while (len(variables) < len(adsVariables) and nDot < 2):
@@ -117,8 +117,8 @@ class Variable(object):
         return OrderedDict((x.name, x.getChildrenValue()) for x in self.children)   # We want an OrderedDict to have the same order than in the PLC
               
     def __init__(self, plcDataType, adsVar = None, parent = None, name = None):
-        self._plcDataType = plcDataType
-        self.parent = parent            
+        self._plcDataType = plcDataType          
+        self.parent = None          # it is set by addChild method
         self._name = None
         self._fullName = None
         self._comment = None
@@ -135,8 +135,21 @@ class Variable(object):
             parent.addChild(self)
             
     def addChild(self, child):
+        if child.parent is not None:
+            raise ValueError("%s as already a parent" %child.name)
+        child.parent = self
         self.children.append(child)
         self.__createChildAttribut(child)
+        
+    def removeChild(self, child):
+        self._children.remove(child)
+        
+    def updateChildren(self):
+        if self._adsVar is not None:    # We have no way to create the children if we no adsVar
+            self._children = None
+            self.children
+        else:                           # if we have no adsVar, then update all our children children
+            [child.updateChildren() for child in self._children]
             
     def __setAdsVar(self, adsVar):
         '''
@@ -251,9 +264,6 @@ class Variable(object):
     
     def child(self, row):
         return self.children[row]
-    
-    def parent(self):
-        return self.parent
 
     def row(self):
         if self.parent:
