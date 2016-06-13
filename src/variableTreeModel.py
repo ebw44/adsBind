@@ -89,7 +89,7 @@ class VariableTreeModel(QtCore.QAbstractItemModel):
 
         item = index.internalPointer()
         prop = self.columnsName[index.column()][1]
-        value = getattr(item, prop)
+        value = getattr(item, prop)(update = True)
 #         if isinstance(value, bool):
 #             return None
         return value

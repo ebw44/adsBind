@@ -166,7 +166,7 @@ class VariableExplorer(QtGui.QMainWindow):
         self.persistentRoot = Variable(None, None, None, "RootItem")
         self.variables = []
         for plc in plcs:
-            rootName = self.__plcName(plc)
+            rootName = "plc_" + self.__plcName(plc)         # we cannot have the name start by a number as we want to use it as attribute
             variables, rootItem = Variable.getVariablesDeclaration(plc, rootName)
             # create a tree model for the persistent variables
             persistentVar = rootItem.getPersistentChildren(self._persistentSearchDepth)

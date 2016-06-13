@@ -43,78 +43,74 @@ class Variable(object):
             nDot += 1
         return variables.values(), rootItem
         
-    @property
-    def name(self):
+    def name(self, *args, **kwargs):
         return self._name
 
-    @property
-    def fullName(self):
+    def fullName(self, *args, **kwargs):
         return self._fullName
 
-    @property
-    def comment(self):
+    def comment(self, *args, **kwargs):
         return self._comment
     
-    @property
-    def value(self):
-        return self._value()
+    def value(self, update = False, *args, **kwargs):
+        res = self._valueGetter()
+        self._value = res
+        return self._value
     
-    @property
-    def group(self):
+    def type(self, *args, **kwargs):
+        return self._type
+    
+    def group(self, *args, **kwargs):
         if self._adsVar is not None:
             return hex(self._adsVar.group())
         else:
             return None
     
-    @property
-    def offset(self):
+    def offset(self, *args, **kwargs):
         if self._adsVar is not None:
             return hex(self._adsVar.offset())
         else:
             return None
     
-    @property
-    def typeFormat(self):
+    def typeFormat(self, *args, **kwargs):
         if self._frt is None:
-            childType = [x._frt for x in self.children]
+            childType = [x._frt for x in self.children()]
             if None in childType:
                 return None
             frt = ''.join(childType)
             if calcsize(frt) == self.size:
                 self._frt = frt
             elif self.size > 0:
-                print self.name, "\t/", self.type, "\t/", frt, "/", calcsize(frt), self.size
+                print self.name(), "\t/", self._type, "\t/", frt, "/", calcsize(frt), self.size
                 self._frt = frt
             else :
                 pass
         return self._frt
     
-    @property
-    def isPersistent(self):
+    def isPersistent(self, *args, **kwargs):
         return self._isPersistent
     
-    @property
     def children(self):
         if self._children is None:
             self.__createChildren()
         return self._children
     
     def getPersistentChildren(self, maxDepth):
-        res = [x for x in self.children if x.isPersistent]
+        res = [x for x in self.children() if x.isPersistent()]
         if maxDepth > 0:
-            [res.extend(x.getPersistentChildren(maxDepth-1)) for x in self.children]
+            [res.extend(x.getPersistentChildren(maxDepth-1)) for x in self.children()]
         return res
     
     def getFilteredChildren(self, filterFunction, maxDepth):
-        res = [x for x in self.children if filterFunction(x)]
+        res = [x for x in self.children() if filterFunction(x)]
         if maxDepth > 0:
-            [res.extend(x.getFilteredChildren(filterFunction, maxDepth-1)) for x in self.children]
+            [res.extend(x.getFilteredChildren(filterFunction, maxDepth-1)) for x in self.children()]
         return res
     
     def getChildrenValue(self):
         if self.childCount() == 0:
             return self.value
-        return OrderedDict((x.name, x.getChildrenValue()) for x in self.children)   # We want an OrderedDict to have the same order than in the PLC
+        return OrderedDict((x.name(), x.getChildrenValue()) for x in self.children())   # We want an OrderedDict to have the same order than in the PLC
               
     def __init__(self, plcDataType, adsVar = None, parent = None, name = None):
         self._plcDataType = plcDataType          
@@ -122,7 +118,9 @@ class Variable(object):
         self._name = None
         self._fullName = None
         self._comment = None
-        self.type = None
+        self._value = None
+        self._valueGetter = lambda : None
+        self._type = None
         self._isPersistent = False
         self._frt = None            # format of the data
         self.size = None            # size of the data
@@ -136,9 +134,9 @@ class Variable(object):
             
     def addChild(self, child):
         if child.parent is not None:
-            raise ValueError("%s as already a parent" %child.name)
+            raise ValueError("%s as already a parent" %child.name())
         child.parent = self
-        self.children.append(child)
+        self.children().append(child)
         self.__createChildAttribut(child)
         
     def removeChild(self, child):
@@ -147,7 +145,7 @@ class Variable(object):
     def updateChildren(self):
         if self._adsVar is not None:    # We have no way to create the children if we no adsVar
             self._children = None
-            self.children
+            self.children()
         else:                           # if we have no adsVar, then update all our children children
             [child.updateChildren() for child in self._children]
             
@@ -166,56 +164,55 @@ class Variable(object):
             self._isPersistent = self._adsVar.isPersistent()
         else:
             self._children = []
-            self._value = lambda: None
 
         
     def __createAdsVarLink(self):
         '''
         Create function to get values from adsVariable
         '''
-        self.type = self._adsVar.type()
+        self._type = self._adsVar.type()
         self.size = self._adsVar.size()
         
         # Check the datatype
         try :
-            dt = self._plcDataType[self.type]
+            dt = self._plcDataType[self._type]
         except KeyError as e:
             pass
         else:
             dtType = dt.type()
             if dtType in self.__typeMapping.keys():
                 if (dt.nSubItems() == 0 ):  # type is just an enum
-                    self.type = dtType
+                    self._type = dtType
                 else:                       # case of array of base data type
                     self._frt = dt.nSubItems()*self.__typeMapping[dtType]
 #             else:
 #                 print dt.name(), "  /  ", dt.type(), dt.nSubItems()
                     
-        if self.type in self.__typeMapping.keys():
-            self._frt = self.__typeMapping[self.type]
+        if self._type in self.__typeMapping.keys():
+            self._frt = self.__typeMapping[self._type]
             def getValue():
                 data = self._adsVar.valueAsByteArray()
                 res = unpack(self._frt, data)
                 return res[0]
-            self._value = getValue
+            self._valueGetter = getValue
             self._children= []
-        elif self.type[:5] == "ARRAY":
-            self._value = lambda : "..."
-        elif self.type[:6] == "STRING" or self.type == "Tc2_System.T_MaxString":
+        elif self._type[:5] == "ARRAY":
+            self._value = "..."
+        elif self._type[:6] == "STRING" or self._type == "Tc2_System.T_MaxString":
             self._frt = self._adsVar.size()*b'c'
             def getValue():
                 data = self._adsVar.valueAsByteArray()
                 return data.split('\x00')[0]
-            self._value = getValue
+            self._valueGetter = getValue
             self._children= []
         else:
             self._frt = None
-            self._value = lambda : "..."
+            self._value = "..."
         
 
     def __createChildAttribut(self, child):
-        if not hasattr(self, child.name):            
-            setattr(self, child.name.replace(']', '').replace('[', '').replace(',', '_'), child)
+        if not hasattr(self, child.name()):          
+            setattr(self, child.name().replace(']', '').replace('[', '').replace(',', '_').replace(':', '_').replace('.', '_'), child)
 
     def __createChildren(self):
         '''
@@ -223,10 +220,10 @@ class Variable(object):
         '''
         if self.__hasAdsChildren():
             try :
-                dt = self._plcDataType[self.type]
+                dt = self._plcDataType[self._type]
             except KeyError as e:
                 size = self._adsVar.size() if self._adsVar is not None else 'x'
-                print "Cannot create children for '" + self.fullName +"' of size " +str(size)+  " and type '"+ self.type +"'"
+                print "Cannot create children for '" + self._fullName +"' of size " +str(size)+  " and type '"+ self._type +"'"
                 self._children = []
                 return
             if (dt.name()[:12] == 'REFERENCE TO'):      # If dataType is a reference to another type
@@ -240,8 +237,8 @@ class Variable(object):
             # If self._comment is empty, look for a 'Description' field in children.
             if (len(self._comment) == 0):
                 try :
-                    descriptionVar = (x for x in self.children if x.name == "Description").next()
-                    self._comment = "Description : " + descriptionVar.value
+                    descriptionVar = (x for x in self.children() if x.name() == "Description").next()
+                    self._comment = "Description : " + descriptionVar.value()
                 except StopIteration:
                     pass
             # Add attributes to have completion in the console
@@ -253,25 +250,25 @@ class Variable(object):
     def __hasAdsChildren(self):
         if self._adsVar is not None and self._adsVar.size() == 0:
             return False
-        elementType = self.type
+        elementType = self._type
         return (elementType not in self.__typeMapping.keys() 
                 and not (elementType in self.__typeIgnore) 
                 and not elementType[:6] == "STRING") 
     
     # Methods for treeview      
     def childCount(self):
-        return len(self.children)
+        return len(self.children())
     
     def child(self, row):
-        return self.children[row]
+        return self.children()[row]
 
     def row(self):
         if self.parent:
-            return self.parent.children.index(self)
+            return self.parent.children().index(self)
 
         return 0
 
     def __repr__(self, *args, **kwargs):
-        return object.__repr__(self, *args, **kwargs) + " : '" + self.name + "'"
+        return object.__repr__(self, *args, **kwargs) + " : '" + self.name() + "'"
 
 
