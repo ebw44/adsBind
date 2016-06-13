@@ -97,8 +97,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 // TODO: initialize everything else.
 }
 
-
-py::bytes AdsVariable::valueAsByteArray() const
+void AdsVariable::updateValue()
 {
 	char *data = new char[size_+1];
 	if (getValue(addr_, iGroup_, iOffs_, size_, data)) {
@@ -106,6 +105,19 @@ py::bytes AdsVariable::valueAsByteArray() const
 		std::cerr << "\twhen getting the value of " << name_ << std::endl;
 		// TODO: Should we do something with the value
 	}
+	lastValue_ = std::string(data, size_);
+}
+
+
+py::bytes AdsVariable::valueAsByteArray()
+{
+	char *data = new char[size_+1];
+	if (getValue(addr_, iGroup_, iOffs_, size_, data)) {
+//	if (getValue(addr_, name_, size_, data)) {
+		std::cerr << "\twhen getting the value of " << name_ << std::endl;
+		// TODO: Should we do something with the value
+	}
+	lastValue_ = std::string(data, size_);
     return std::string(data, size_);
 }
 
@@ -152,6 +164,16 @@ void init_variable(py::module &m) {
     	.def("isPersistent", &AdsVariable::isPersistent)
     	.def("isReference", &AdsVariable::isReference)
     	.def("isReadOnly", &AdsVariable::isReadOnly)
+        .def("updateValue", [](AdsVariable& variable)
+        		{
+    				std::cout << "updateValue\n";
+					py::gil_scoped_release gil; // release GIL lock
+    				std::cout << "Gil released\n";
+					variable.updateValue();
+    				std::cout << "Update finish\n";
+
+        		} )
+        .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
         .def("children", &AdsVariable::children);
 }

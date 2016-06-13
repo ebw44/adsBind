@@ -29,7 +29,9 @@ class AdsVariable {
 		unsigned	long	   offset()  	 	       const { return iOffs_; }
 
 
-        py::bytes    	        valueAsByteArray() const;
+        void	    	        updateValue();
+        py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
+        py::bytes    	        valueAsByteArray();
     	std::vector<AdsVariable>	children(const DataType &dataType)     const;
         py::bytes			    adsSymbolEntry()   const;
 
@@ -44,5 +46,7 @@ class AdsVariable {
     	std::string				type_;
     	unsigned	long		flags_;
     	std::string				comment_;
+
+    	std::string				lastValue_;			// lastValue received through ADS
 
 };
