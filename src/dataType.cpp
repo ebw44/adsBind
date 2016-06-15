@@ -9,13 +9,15 @@
 
 DataType::DataType(PAdsDatatypeEntry pDataType) :
 		name_(PADSDATATYPENAME(pDataType)),
-		comment_(PADSDATATYPECOMMENT(pDataType)),
 		type_(PADSDATATYPETYPE(pDataType)),
+		comment_(PADSDATATYPECOMMENT(pDataType)),
 		size_(pDataType->size),
+		offs_(pDataType->offs),
+		dataType_(pDataType->dataType),
 		flags_(pDataType->flags),
 		hashValue_(pDataType->hashValue),
-		typeHashValue_(pDataType->typeHashValue),
-		dataType_(pDataType->dataType)
+		typeHashValue_(pDataType->typeHashValue)
+//		children
 {
 	for (int j = 0 ; j < pDataType->subItems; j++) {
 		children_.emplace_back(AdsDatatypeStructItem(pDataType, j));
@@ -23,19 +25,30 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 	if (pDataType->arrayDim > 0) {
 		PAdsDatatypeArrayInfo pArrayInfo = PADSDATATYPEARRAYINFO(pDataType);
 		if (pDataType->arrayDim == 1) {
+			uint32_t baseSize = pDataType->size/pArrayInfo->elements;		// TODO: is it always right or can we have padding
+			uint32_t offset = 0;
 			for (size_t i = pArrayInfo->lBound ; i < pArrayInfo->lBound + pArrayInfo->elements; i++) {
-				children_.emplace_back(pDataType, i);
+				std::string name = "[" + std::to_string(i) + "]";
+				children_.emplace_back(pDataType, name, offset, baseSize);
+				offset += baseSize;
 			}
 		}
 		else if (pDataType->arrayDim == 2) {
+			// Find the bounds of the 2 dimensions and the size of each element (= total size/ni/nj)
+			uint32_t baseSize = pDataType->size;
 			size_t i0 = pArrayInfo->lBound;
 			size_t imax = pArrayInfo->lBound + pArrayInfo->elements;
+			baseSize /= pArrayInfo->elements;
 			pArrayInfo += 1;
 			size_t j0 = pArrayInfo->lBound;
 			size_t jmax = pArrayInfo->lBound + pArrayInfo->elements;
-			for (size_t i = i0; i < imax; i++) {
+			baseSize /= pArrayInfo->elements;
+			uint32_t offset = 0;
+			for (size_t i = i0; i < imax; i++) {			// The C order of the array has been check by comparison with iOffset returned using the element name.
 				for (size_t j = j0 ; j < jmax; j++) {
-					children_.emplace_back(pDataType, i, j);
+					std::string name = "[" + std::to_string(i) + "," + std::to_string(j) + "]";
+					children_.emplace_back(pDataType, name, offset, baseSize);
+					offset += baseSize;
 				}
 			}
 		}
@@ -44,33 +57,18 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 }
 
 
-DataType::DataType(PAdsDatatypeEntry pDataType, size_t i) :
-		comment_(""),
+DataType::DataType(PAdsDatatypeEntry pDataType, std::string	name, uint32_t offset, uint32_t size) :
+    	name_(name),
 		type_(PADSDATATYPETYPE(pDataType)),
+		comment_(""),
+		size_(size),
+		offs_(offset),
+		dataType_(pDataType->dataType),
 		flags_(pDataType->flags),
 		hashValue_(pDataType->hashValue),
-		typeHashValue_(pDataType->typeHashValue),
-		dataType_(pDataType->dataType)
+		typeHashValue_(pDataType->typeHashValue)
+//		children_;
 {
-	PAdsDatatypeArrayInfo pArrayInfo = PADSDATATYPEARRAYINFO(pDataType);
-	size_ = pDataType->size/pArrayInfo->elements;
-	name_ = "[" + std::to_string(i) + "]";
-//	std::cout << name_ << std::endl;
-}
-
-
-DataType::DataType(PAdsDatatypeEntry pDataType, size_t i, size_t j) :
-		comment_(""),
-		type_(PADSDATATYPETYPE(pDataType)),
-		flags_(pDataType->flags),
-		hashValue_(pDataType->hashValue),
-		typeHashValue_(pDataType->typeHashValue),
-		dataType_(pDataType->dataType)
-{
-	PAdsDatatypeArrayInfo pArrayInfo = PADSDATATYPEARRAYINFO(pDataType);
-	size_ = pDataType->size/pArrayInfo->elements;
-	name_ = "[" + std::to_string(i) + "," + std::to_string(j) + "]";
-//	std::cout << name_ << std::endl;
 }
 
 

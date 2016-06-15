@@ -16,7 +16,11 @@ class AdsVariable {
     public:
         AdsVariable(const AmsAddr &addr, std::string name);
         AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry);
-        AdsVariable::AdsVariable(const AmsAddr &addr, std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size);
+        AdsVariable::AdsVariable(const AmsAddr &addr, std::string name, unsigned long iGroup,
+        						unsigned long	iOffs, unsigned long size);
+        AdsVariable::AdsVariable(const AmsAddr &addr, std::string name, unsigned long iGroup,
+        						unsigned long	iOffs, unsigned long size , uint32_t dataType,
+								 unsigned long flag, std::string type, std::string comment);
 		const std::string	   &name()       	   const { return name_; }
 		bool  			 	   isPersistent()	   const { return (flags_ & ADSSYMBOLFLAG_PERSISTENT) != 0;}
 		bool  			 	   isReference()	   const { return (flags_ & ADSSYMBOLFLAG_REFERENCETO) != 0;}
@@ -35,17 +39,18 @@ class AdsVariable {
     	std::vector<AdsVariable>	children(const DataType &dataType)     const;
         py::bytes			    adsSymbolEntry()   const;
 
+    	void				   printInfos() const;
 
     private:
         AmsAddr                 addr_;
         std::string				name_;
+    	std::string				type_;
+    	std::string				comment_;
     	unsigned	long		iGroup_;			// indexGroup of symbol: input, output etc.
     	unsigned	long		iOffs_;		        // indexOffset of symbol
     	unsigned	long		size_;		        // size of symbol ( in bytes, 0 = bit )
     	unsigned	long		dataType_;	        // adsDataType of symbol
-    	std::string				type_;
     	unsigned	long		flags_;
-    	std::string				comment_;
 
     	std::string				lastValue_;			// lastValue received through ADS
 

@@ -52,15 +52,14 @@ long getValue(AmsAddr addr, unsigned long indexGroup, unsigned long indexOffset,
 AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry) :
 		addr_(addr),
 		name_(PADSSYMBOLNAME(pAdsSymbolEntry)),
+		type_(std::string(PADSSYMBOLTYPE(pAdsSymbolEntry))),
+        comment_(PADSSYMBOLCOMMENT(pAdsSymbolEntry)),
 		iGroup_(pAdsSymbolEntry->iGroup),
         iOffs_(pAdsSymbolEntry->iOffs),
         size_(pAdsSymbolEntry->size),
-		type_(std::string(PADSSYMBOLTYPE(pAdsSymbolEntry))),
-		flags_(pAdsSymbolEntry->flags),
-        comment_(PADSSYMBOLCOMMENT(pAdsSymbolEntry)),
-		dataType_(pAdsSymbolEntry->dataType)
+		dataType_(pAdsSymbolEntry->dataType),
+		flags_(pAdsSymbolEntry->flags)
 {
-//	std::cout << name_ << '\t' << PADSSYMBOLTYPE(pAdsSymbolEntry) << std::endl;
 }
 
 
@@ -77,24 +76,43 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 	}
 	PAdsSymbolEntry pAdsSymbolEntry = (PAdsSymbolEntry)buffer;
 	name_       = PADSSYMBOLNAME(pAdsSymbolEntry);
+	type_		= std::string(PADSSYMBOLTYPE(pAdsSymbolEntry));
+	comment_	= PADSSYMBOLCOMMENT(pAdsSymbolEntry);
 	iGroup_ 	= pAdsSymbolEntry->iGroup;
 	iOffs_		= pAdsSymbolEntry->iOffs;
 	size_		= pAdsSymbolEntry->size;
-	type_		= std::string(PADSSYMBOLTYPE(pAdsSymbolEntry));
-	flags_		= pAdsSymbolEntry->flags;
-	comment_	= PADSSYMBOLCOMMENT(pAdsSymbolEntry);
 	dataType_	= pAdsSymbolEntry->dataType;
+	flags_		= pAdsSymbolEntry->flags;
 }
 
 
-AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iGroup, unsigned long	iOffs, unsigned long size):
+AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iGroup,
+						unsigned long iOffs, unsigned long size):
 		addr_(addr),
 		name_(name),
+//		type_(type)
+//	comment_	= PADSSYMBOLCOMMENT(pAdsSymbolEntry);
 		iGroup_(iGroup),
         iOffs_(iOffs),
         size_(size)
+//	dataType_	= pAdsSymbolEntry->dataType;
+//	flags_		= pAdsSymbolEntry->flags;
 {
 // TODO: initialize everything else.
+}
+
+AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iGroup,
+						unsigned long iOffs, unsigned long size, uint32_t dataType, unsigned long flag, std::string type, std::string comment):
+		addr_(addr),
+		name_(name),
+		type_(type),
+		comment_(comment),
+		iGroup_(iGroup),
+        iOffs_(iOffs),
+        size_(size),
+		dataType_(dataType),
+		flags_(flag)
+{
 }
 
 void AdsVariable::updateValue()
@@ -112,8 +130,8 @@ void AdsVariable::updateValue()
 py::bytes AdsVariable::valueAsByteArray()
 {
 	char *data = new char[size_+1];
-	if (getValue(addr_, iGroup_, iOffs_, size_, data)) {
-//	if (getValue(addr_, name_, size_, data)) {
+	if (getValue(addr_, iGroup_, iOffs_, size_, data)) {	// use index
+//	if (getValue(addr_, name_, size_, data)) {				// use name
 		std::cerr << "\twhen getting the value of " << name_ << std::endl;
 		// TODO: Should we do something with the value
 	}
@@ -126,25 +144,38 @@ std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 {
 	std::vector<AdsVariable>	res;
 	for (int j = 0 ; j < dataType.nSubItems(); j++) {
-		auto childPostfix = dataType.children(j).name();
+		DataType child = dataType.children(j);
+		auto childPostfix = child.name();
 		std::string childName = name_ ;
 		// Don't had a '.' if is an array index
 		if (childPostfix.compare(0, 1, "[") != 0) {
 			childName += '.';
 		}
 		childName += childPostfix;
-		res.emplace_back(addr_, childName);
-//		auto dt = dataType.children(j).type();
-//		if (dt.compare(0, 9, "REFERENCE") == 0) {
-//			std::cout << childName << " / " << "X" << " / " << dt
-//					<< "  / / " << res.back().type() << " / " << res.back().size() ;
-//			std::cout << " / " <<  std::hex << res.back().group() << " / " << res.back().offset()
-//							<< std::endl;
+		res.emplace_back(addr_, childName, iGroup_, iOffs_+ child.offset(), child.size(),
+				child.dataType(), child.flags(), child.type(), child.comment());
+//#ifndef DEBUG
+//		auto adsVar = AdsVariable(addr_, childName);
+//		if (adsVar.offset() != res.back().offset() ) {
+//			std::cout << std::hex << iOffs_ << " / " << child.offset() << " / " << iOffs_+ child.offset()
+//					<< " / " << adsVar.offset() - res.back().offset() << " / " << res.back().offset() - adsVar.offset() << std::endl;
+//			std::cout << dataType.name() << " / " << dataType.type() << " / " << std::endl;
+//			std::cout << "from name  ";
+//			adsVar.printInfos();
+//			std::cout << "from type  ";
+//			res.back().printInfos();
 //		}
+//#endif	// DEBUG
 	}
     return res;
 }
 
+void AdsVariable::printInfos() const
+{
+	std::cout << name_ << " / " << flags_ << " / " << type_ << " / " << size_  <<  " / "  << dataType_;
+	std::cout << " / " << std::boolalpha << isReference();
+	std::cout << " / " <<  std::hex << iGroup_ << " / " << iOffs_ << std::endl;
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////
