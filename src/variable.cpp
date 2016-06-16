@@ -38,13 +38,24 @@ long getValue(AmsAddr addr, unsigned long indexGroup, unsigned long indexOffset,
 	long    			  nErr = ADSERR_NOERR;
 	PAmsAddr 			  pAddr = &addr;
 
-	// Read the value of a PLC-variable, via handle
+	// Read the value of a PLC-variable, via index
 	nErr = AdsSyncReadReq(pAddr, indexGroup, indexOffset, dataLength, data);
 	if (nErr) {
 		std::cerr << ErrorCodeToString(nErr) ;
-		return nErr;
 	}
+	return nErr;
+}
 
+long _writeValue(AmsAddr addr, unsigned long indexGroup, unsigned long indexOffset, unsigned long dataLength, void* data)
+{
+	long    			  nErr = ADSERR_NOERR;
+	PAmsAddr 			  pAddr = &addr;
+
+	// Write the value of a PLC-variable, via index
+	nErr = AdsSyncWriteReq(pAddr, indexGroup, indexOffset, dataLength, data);
+	if (nErr) {
+		std::cerr << ErrorCodeToString(nErr) ;
+	}
 	return nErr;
 }
 
@@ -139,6 +150,18 @@ py::bytes AdsVariable::valueAsByteArray()
     return std::string(data, size_);
 }
 
+long AdsVariable::writeValue(py::bytes value)
+{
+	long	nErr;
+	std::string data = (std::string) value;
+
+	nErr = _writeValue(addr_, iGroup_, iOffs_, size_, (char*)data.data());
+	if (nErr) {
+		std::cerr << "\twhen writing the value of " << name_ << std::endl;
+		// TODO: Should we do something with the value
+	}
+    return nErr;
+}
 
 std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 {
@@ -206,6 +229,7 @@ void init_variable(py::module &m) {
         		} )
         .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
+        .def("writeValue", &AdsVariable::writeValue)
         .def("children", &AdsVariable::children);
 }
 

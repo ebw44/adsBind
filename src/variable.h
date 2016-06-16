@@ -36,6 +36,7 @@ class AdsVariable {
         void	    	        updateValue();
         py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
         py::bytes    	        valueAsByteArray();
+        long					writeValue(py::bytes value);
     	std::vector<AdsVariable>	children(const DataType &dataType)     const;
         py::bytes			    adsSymbolEntry()   const;
 
