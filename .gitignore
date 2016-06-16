@@ -12,3 +12,4 @@ spec.i
 *.pyc
 profiling/
 *.lnk
+.project
