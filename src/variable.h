@@ -54,5 +54,6 @@ class AdsVariable {
     	unsigned	long		flags_;
 
     	std::string				lastValue_;			// lastValue received through ADS
+    	std::vector<char>		lastValueChar_;			// lastValue received through ADS
 
 };

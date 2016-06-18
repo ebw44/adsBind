@@ -71,6 +71,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 		dataType_(pAdsSymbolEntry->dataType),
 		flags_(pAdsSymbolEntry->flags)
 {
+	lastValueChar_.resize(size_);
 }
 
 
@@ -94,6 +95,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 	size_		= pAdsSymbolEntry->size;
 	dataType_	= pAdsSymbolEntry->dataType;
 	flags_		= pAdsSymbolEntry->flags;
+	lastValueChar_.resize(size_);
 }
 
 
@@ -110,6 +112,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 //	flags_		= pAdsSymbolEntry->flags;
 {
 // TODO: initialize everything else.
+	lastValueChar_.resize(size_);
 }
 
 AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iGroup,
@@ -124,30 +127,29 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 		dataType_(dataType),
 		flags_(flag)
 {
+	lastValueChar_.resize(size_);
 }
 
 void AdsVariable::updateValue()
 {
-	char *data = new char[size_+1];
-	if (getValue(addr_, iGroup_, iOffs_, size_, data)) {
-//	if (getValue(addr_, name_, size_, data)) {
+	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {
+//	if (getValue(addr_, name_, size_, lastValueChar_.data())) {
 		std::cerr << "\twhen getting the value of " << name_ << std::endl;
 		// TODO: Should we do something with the value
 	}
-	lastValue_ = std::string(data, size_);
+	lastValue_ = std::string(lastValueChar_.data(), size_);
 }
 
 
 py::bytes AdsVariable::valueAsByteArray()
 {
-	char *data = new char[size_+1];
-	if (getValue(addr_, iGroup_, iOffs_, size_, data)) {	// use index
-//	if (getValue(addr_, name_, size_, data)) {				// use name
+	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {	// use index
+//	if (getValue(addr_, name_, size_, lastValueChar_.data())) {				// use name
 		std::cerr << "\twhen getting the value of " << name_ << std::endl;
 		// TODO: Should we do something with the value
 	}
-	lastValue_ = std::string(data, size_);
-    return std::string(data, size_);
+	lastValue_ = std::string(lastValueChar_.data(), size_);
+    return lastValue_;
 }
 
 long AdsVariable::writeValue(py::bytes value)
