@@ -215,6 +215,7 @@ void init_variable(py::module &m) {
         .def("type", &AdsVariable::type)
         .def("dataType", &AdsVariable::dataType)
         .def("size", &AdsVariable::size)
+        .def("flags", &AdsVariable::flags)
         .def("group", &AdsVariable::group)
         .def("offset", &AdsVariable::offset)
     	.def("isPersistent", &AdsVariable::isPersistent)

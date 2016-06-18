@@ -29,8 +29,9 @@ class AdsVariable {
 		const std::string	   &type()  	       const { return type_; }
 		unsigned	long	   dataType()  	       const { return dataType_; }
 		unsigned	long	   size()  	 	       const { return size_; }
-		unsigned	long	   group()  	 	       const { return iGroup_; }
-		unsigned	long	   offset()  	 	       const { return iOffs_; }
+		unsigned	long	   flags()  	 	   const { return flags_; }
+		unsigned	long	   group()  	 	   const { return iGroup_; }
+		unsigned	long	   offset()  	 	   const { return iOffs_; }
 
 
         void	    	        updateValue();
