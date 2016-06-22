@@ -140,7 +140,7 @@ PLC::~PLC()
 	for( int i = 0 ; i < 6 ; i ++ ){
 		std::cout << (uint8_t)addr_.netId.b[i] + 0 << ".";
 	}
-	std::cout << std::endl;
+	std::cout << ":" << addr_.port << std::endl;
 	for (unsigned long hNotification : hNotifications_) {
 		std::cout << "Unregister notification : " << hNotification << std::endl;
 		unregisterCallback(hNotification);
@@ -150,7 +150,7 @@ PLC::~PLC()
 	nErr = AdsPortClose();
 	if (nErr) std::cerr << ErrorCodeToString(nErr) ;
 
-	std::cout << " connection closed.\n";
+	std::cout << "  connection closed.\n";
 }
 
 

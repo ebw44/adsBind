@@ -27,6 +27,7 @@ class AdsVariable {
 		bool  			 	   isReadOnly()	       const { return (flags_ & ADSSYMBOLFLAG_READONLY) != 0;}
 		const std::string	   &comment()		   const { return comment_; }
 		const std::string	   &type()  	       const { return type_; }
+		void				   setType(std::string type) { type_ = type; }
 		unsigned	long	   dataType()  	       const { return dataType_; }
 		unsigned	long	   size()  	 	       const { return size_; }
 		unsigned	long	   flags()  	 	   const { return flags_; }

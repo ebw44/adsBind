@@ -233,6 +233,7 @@ void init_variable(py::module &m) {
         .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
         .def("writeValue", &AdsVariable::writeValue)
+        .def("setType", &AdsVariable::setType)
         .def("children", &AdsVariable::children);
 }
 
