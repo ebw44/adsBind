@@ -12,9 +12,9 @@
 
 
 // ADS state callback function
-void __stdcall Callback(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser)
+void __stdcall stateCallback(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser)
 {
-  int8_t       nIndex;
+  short       nIndex;
   nIndex = *(short *)pNotification->data;
   switch (nIndex)
   {
@@ -52,42 +52,6 @@ void __stdcall RouterCall (long nReason)
   std::cout.flush ();
 }
 
-unsigned long PLC::registerCallback()
-{
-  long                    nErr;
-  unsigned long           hNotification, hUser = 0;
-  PAmsAddr                pAddr = &addr_;
-  AdsNotificationAttrib   adsNotificationAttrib;
-
-  nErr = AdsAmsRegisterRouterNotification(&RouterCall);
-  if (nErr) std::cerr << "Error: AdsAmsRegisterRouterNotification: " << nErr << '\n';
-
-  // Invoke notification
-  adsNotificationAttrib.cbLength       = sizeof(short);
-  adsNotificationAttrib.nTransMode     = ADSTRANS_SERVERONCHA;
-  adsNotificationAttrib.nMaxDelay      = 0; // report each change directly
-  adsNotificationAttrib.dwChangeFilter = 0;
-  nErr = AdsSyncAddDeviceNotificationReq(pAddr, ADSIGRP_DEVICE_DATA, ADSIOFFS_DEVDATA_ADSSTATE, &adsNotificationAttrib, Callback, hUser, &hNotification);
-  if (nErr) std::cerr << "Error: AdsSyncAddDeviceNotificationReq: " << nErr << "\n";
-  hNotifications_.push_back(hNotification);
-  return hNotification;
-}
-
-unsigned long PLC::unregisterCallback(unsigned long hNotification)
-{
-	  long                    nErr;
-	  PAmsAddr                pAddr = &addr_;
-
-  // The following calls return errors if TwinCAT is halted
-  nErr = AdsSyncDelDeviceNotificationReq(pAddr, hNotification);
-  if (nErr) std::cerr << "Error: AdsSyncDelDeviceNotificationReq: " << nErr << '\n';
-
-  nErr = AdsAmsUnRegisterRouterNotification();
-  if (nErr) std::cerr << "Error: AdsAmsUnRegisterRouterNotification: " << nErr << '\n';
-
-  return nErr;
-}
-
 
 AmsAddr _getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port) {
     AmsAddr               Addr;
@@ -102,6 +66,23 @@ AmsAddr _getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port)
 
     return Addr;
 }
+
+uint64_t _getAmsID(const AmsAddr &addr){
+	uint64_t res;
+	res = *((uint64_t*) &addr);
+	return res;
+}
+
+// This is 7 time slower
+//uint64_t _getAmsID(const AmsAddr &addr){
+//	uint64_t res = 0;
+//	res += addr.port;
+//	for (size_t i = 0; i<6; i++) {
+//		res = res << 8;
+//		res += ((uint64_t)addr.netId.b[5-i]);
+//	}
+//	return res;
+//}
 
 
 long _status(AmsAddr addr, unsigned short &adsState, unsigned short &deviceState)
@@ -129,6 +110,8 @@ PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 //	nErr = AdsSyncSetTimeout(1000);
 	// Open communication port on the ADS router
 	nPort = AdsPortOpen();
+	addrHash_ =  _getAmsID(addr_);
+	plcs_.insert( std::pair<uint64_t, PLC*> (addrHash_, this));
 }
 
 
@@ -136,14 +119,10 @@ PLC::~PLC()
 {
 	long  	 		 nErr;
 
-	std::cout << "PLC ";
-	for( int i = 0 ; i < 6 ; i ++ ){
-		std::cout << (uint8_t)addr_.netId.b[i] + 0 << ".";
-	}
-	std::cout << ":" << addr_.port << std::endl;
+	printAmsNetId(addr_);
 	for (unsigned long hNotification : hNotifications_) {
 		std::cout << "Unregister notification : " << hNotification << std::endl;
-		unregisterCallback(hNotification);
+		unregisterStateCallback(hNotification);
 	}
 
 	// Close communication port
@@ -215,7 +194,8 @@ long PLC::queryVariablesDeclaration()
     variables_.clear();
     for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
     {
-    	variables_.emplace_back(addr_, pAdsSymbolEntry);
+    	AdsVariable v(addr_, pAdsSymbolEntry);
+    	variables_.push_back(v);
     	pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
 	}
 
@@ -233,15 +213,150 @@ long PLC::queryVariablesDeclaration()
 }
 
 
-AdsVariable PLC::createVariableFromName(std::string	name) const
+AdsVariable PLC::createVariableFromName(std::string	name)
 {
-	return AdsVariable(addr_, name);
+	AdsVariable v(addr_, name);
+	variables_.push_back(v);
+	return v;
+//	variables_.emplace_back(this, name);
+//	return variables_.back();
+//	return AdsVariable(this, name);
 }
 
 
-AdsVariable PLC::createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size) const
+AdsVariable PLC::createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size)
 {
-	return AdsVariable(addr_, name, iGroup, iOffs, size);
+	AdsVariable v(addr_, name, iGroup, iOffs, size);
+	variables_.push_back(v);
+	return v;
+//	variables_.emplace_back(this, name, iGroup, iOffs, size);
+//	return variables_.back();
+//	return AdsVariable(this, name, iGroup, iOffs, size);
+}
+
+
+// Callback-function
+void PLC::CallbackVariable(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser)
+{
+
+	  std::cout << "Notification: " << pNotification->hNotification << '\n';
+
+	  if (false) {
+		  SYSTEMTIME              SystemTime, LocalTime;
+		  FILETIME                FileTime;
+		  LARGE_INTEGER           LargeInteger;
+		  TIME_ZONE_INFORMATION   TimeZoneInformation;
+
+		  // Convert the timestamp into SYSTEMTIME
+		  LargeInteger.QuadPart = pNotification->nTimeStamp;
+		  FileTime.dwLowDateTime = (DWORD)LargeInteger.LowPart;
+		  FileTime.dwHighDateTime = (DWORD)LargeInteger.HighPart;
+		  FileTimeToSystemTime(&FileTime, &SystemTime);
+
+		  // Convert the time value Zeit to local time
+		  GetTimeZoneInformation(&TimeZoneInformation);
+		  SystemTimeToTzSpecificLocalTime(&TimeZoneInformation, &SystemTime, &LocalTime);
+
+		  // print out the timestamp
+		  std::cout << LocalTime.wHour << ":" << LocalTime.wMinute << ":" << LocalTime.wSecond << '.' << LocalTime.wMilliseconds <<
+			   " den: " << LocalTime.wDay << '.' << LocalTime.wMonth << '.' << LocalTime.wYear << '\n';
+
+		  // Size of Buffers in Byte
+		  std::cout << "SampleSize: " << pNotification->cbSampleSize << '\n';
+
+		  // 32-Bit Variable (auch Zeiger), die beim AddNotification gesetzt wurde // (siehe main)
+		  std::cout << "hUser: " << hUser << '\n';
+
+		  // Print out the ADS-address of the sender
+		  printAmsNetId(*pAddr);
+	  }
+
+	  // callback method of AdsVariable
+	  auto search = varNotifications_.find(hUser);
+	  assert(search != varNotifications_.end());
+	  search->second->callback(pNotification);
+	  std::cout.flush();
+}
+
+
+unsigned long PLC::registerVariableCallback(AdsVariable *pVariable, AdsNotificationAttrib &adsNotificationAttrib){
+	unsigned long   		nErr;
+	uint32_t				hUser;
+
+	// Create a number for the Variable notifications map
+	if (varNotifications_.empty()) {
+		hUser = 1;
+	}
+	else {
+		hUser = varNotifications_.rbegin()->first +1;
+	}
+	if (pVariable->handle() != std::numeric_limits<unsigned long>::quiet_NaN()){	// Try to use handle
+		nErr = AdsSyncAddDeviceNotificationReq(&pVariable->addr(), ADSIGRP_SYM_VALBYHND,
+				pVariable->handle(), &adsNotificationAttrib, &PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
+	}
+	else {
+		nErr = AdsSyncAddDeviceNotificationReq(&pVariable->addr(), pVariable->group(),
+				pVariable->offset(), &adsNotificationAttrib, &PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
+	}
+	varNotifications_.insert( std::pair<uint32_t, AdsVariable*> (hUser, pVariable));
+	pVariable->setUserHandle(hUser);
+	return nErr;
+}
+
+unsigned long PLC::unregisterVariableCallback(uint32_t hUser, unsigned long &hNotification){
+	unsigned long   		nErr;
+	// The following calls return errors if TwinCAT is halted
+	AmsAddr					addr;
+	auto search = varNotifications_.find(hUser);
+	assert(search != varNotifications_.end());
+	addr = search->second->addr();
+	nErr = AdsSyncDelDeviceNotificationReq(&addr, hNotification);
+	if (nErr) {
+		std::cerr << ErrorCodeToString(nErr) << '\n';
+	}
+	else {
+		varNotifications_.erase(hUser);
+		hNotification = std::numeric_limits<unsigned long>::quiet_NaN();
+		// NB: do we want to set hUser of variable to something.
+	}
+	return nErr;
+}
+
+
+unsigned long PLC::registerStateCallback()
+{
+  long                    nErr;
+  unsigned long           hNotification, hUser = 0;
+  PAmsAddr                pAddr = &addr_;
+  AdsNotificationAttrib   adsNotificationAttrib;
+
+  nErr = AdsAmsRegisterRouterNotification(&RouterCall);
+  if (nErr) std::cerr << "Error: AdsAmsRegisterRouterNotification: " << nErr << '\n';
+
+  // Invoke notification
+  adsNotificationAttrib.cbLength       = sizeof(short);
+  adsNotificationAttrib.nTransMode     = ADSTRANS_SERVERONCHA;
+  adsNotificationAttrib.nMaxDelay      = 0; // report each change directly
+  adsNotificationAttrib.dwChangeFilter = 0;
+  nErr = AdsSyncAddDeviceNotificationReq(pAddr, ADSIGRP_DEVICE_DATA, ADSIOFFS_DEVDATA_ADSSTATE, &adsNotificationAttrib, stateCallback, hUser, &hNotification);
+  if (nErr) std::cerr << "Error: AdsSyncAddDeviceNotificationReq: " << nErr << "\n";
+  hNotifications_.push_back(hNotification);
+  return hNotification;
+}
+
+unsigned long PLC::unregisterStateCallback(unsigned long hNotification)
+{
+	  long                    nErr;
+	  PAmsAddr                pAddr = &addr_;
+
+  // The following calls return errors if TwinCAT is halted
+  nErr = AdsSyncDelDeviceNotificationReq(pAddr, hNotification);
+  if (nErr) std::cerr << "Error: AdsSyncDelDeviceNotificationReq: " << nErr << '\n';
+
+  nErr = AdsAmsUnRegisterRouterNotification();
+  if (nErr) std::cerr << "Error: AdsAmsUnRegisterRouterNotification: " << nErr << '\n';
+
+  return nErr;
 }
 
 
@@ -250,6 +365,9 @@ void PLC::test()
 
 }
 
+// static variables
+std::map<uint64_t, PLC*>	PLC::plcs_;
+std::map<uint32_t, AdsVariable*>	PLC::varNotifications_;
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -275,7 +393,7 @@ void init_PLC(py::module &m) {
         .def("queryVariablesDeclaration", &PLC::queryVariablesDeclaration)
         .def("createVariableFromName", &PLC::createVariableFromName)
         .def("createVariableFromIndex", &PLC::createVariableFromIndex)
-        .def("registerCallback", &PLC::registerCallback)
-        .def("unregisterCallback", &PLC::unregisterCallback)
+        .def("registerStateCallback", &PLC::registerStateCallback)
+        .def("unregisterStateCallback", &PLC::unregisterStateCallback)
         .def("test", &PLC::test);
 }

@@ -1,9 +1,21 @@
 #include "adsTools.h"
 
+#include <iostream>
+
 #define NOMINMAX
 #include <windows.h>
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
+
+
+void printAmsNetId(const AmsAddr &addr)
+{
+	std::cout << "PLC ";
+	for(size_t i = 0 ; i < 6 ; i ++ ){
+		std::cout << (uint8_t)addr.netId.b[i] + 0 << ".";
+	}
+	std::cout << ":" << addr.port << std::endl;
+}
 
 // ADS Return Code
 std::string ErrorCodeToString(size_t nErr)

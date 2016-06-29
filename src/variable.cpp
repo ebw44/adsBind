@@ -3,14 +3,20 @@
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
 #include <pybind11/stl.h>
+#include <pybind11/functional.h>
+#include <mutex>
 #include "adsTools.h"
 
+#include "plc.h"
+
+
+std::mutex				valueMutex_;		// mutex to for lastValue...
 
 long getValue(AmsAddr addr, std::string szVar, unsigned long dataLength, void* data)
 {
 	long    			  nErr = ADSERR_NOERR;
 	PAmsAddr 			  pAddr = &addr;
-	unsigned long int     lHdlVar;
+	unsigned long	      lHdlVar;
 
 	// Get the handle of the PLC-variable
 	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(lHdlVar), &lHdlVar, (unsigned long) szVar.size(), &(szVar.front()));
@@ -69,14 +75,19 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
         iOffs_(pAdsSymbolEntry->iOffs),
         size_(pAdsSymbolEntry->size),
 		dataType_(pAdsSymbolEntry->dataType),
-		flags_(pAdsSymbolEntry->flags)
+		flags_(pAdsSymbolEntry->flags),
+		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hUser_(std::numeric_limits<unsigned long>::quiet_NaN())
 {
 	lastValueChar_.resize(size_);
 }
 
 
 AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
-		addr_(addr)
+		addr_(addr),
+		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN())
 {
 	long    			  nErr = ADSERR_NOERR;
 	PAmsAddr 		      pAddr = &addr_;
@@ -107,9 +118,12 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 //	comment_	= PADSSYMBOLCOMMENT(pAdsSymbolEntry);
 		iGroup_(iGroup),
         iOffs_(iOffs),
-        size_(size)
+        size_(size),
 //	dataType_	= pAdsSymbolEntry->dataType;
 //	flags_		= pAdsSymbolEntry->flags;
+		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hUser_(std::numeric_limits<unsigned long>::quiet_NaN())
 {
 // TODO: initialize everything else.
 	lastValueChar_.resize(size_);
@@ -125,13 +139,30 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
         iOffs_(iOffs),
         size_(size),
 		dataType_(dataType),
-		flags_(flag)
+		flags_(flag),
+		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		hUser_(std::numeric_limits<unsigned long>::quiet_NaN())
 {
 	lastValueChar_.resize(size_);
 }
 
+AdsVariable::~AdsVariable()
+{
+	long  	 		 nErr;
+
+	unregisterCallback();
+	// release handle
+	if (handle_ != std::numeric_limits<unsigned long>::quiet_NaN()) {
+		nErr = AdsSyncWriteReq(&addr_, ADSIGRP_SYM_RELEASEHND, 0, sizeof(handle_), &handle_);
+		if (nErr) std::cerr << ErrorCodeToString(nErr) << '\n';
+	}
+}
+
+
 void AdsVariable::updateValue()
 {
+	std::lock_guard<std::mutex> lock(valueMutex_);
 	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {
 //	if (getValue(addr_, name_, size_, lastValueChar_.data())) {
 		std::cerr << "\twhen getting the value of " << name_ << std::endl;
@@ -143,6 +174,7 @@ void AdsVariable::updateValue()
 
 py::bytes AdsVariable::valueAsByteArray()
 {
+	std::lock_guard<std::mutex> lock(valueMutex_);
 	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {	// use index
 //	if (getValue(addr_, name_, size_, lastValueChar_.data())) {				// use name
 		std::cerr << "\twhen getting the value of " << name_ << std::endl;
@@ -195,11 +227,85 @@ std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
     return res;
 }
 
+
+unsigned long AdsVariable::registerCallback(unsigned long cycleTime, unsigned long maxDelay)
+{
+	if (hNotification_ == std::numeric_limits<unsigned long>::quiet_NaN()) {
+		unsigned long          nErr;
+		PAmsAddr               pAddr = &addr_;
+		AdsNotificationAttrib  adsNotificationAttrib;
+
+		// set the attributes of the notification
+		adsNotificationAttrib.cbLength = size_;
+		adsNotificationAttrib.nTransMode = ADSTRANS_SERVERONCHA;
+		adsNotificationAttrib.nMaxDelay = maxDelay;
+		adsNotificationAttrib.nCycleTime = cycleTime;
+
+		// get handle
+		nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(handle_), &handle_, (unsigned long) name_.size(), &(name_.front()));
+		if (nErr == 1808) {
+			std::cout << "Using index instead of variable name for " << name_ << std::endl;
+			handle_ = std::numeric_limits<unsigned long>::quiet_NaN();
+			printAmsNetId(addr_);
+			printInfos();
+		}
+		else if (nErr) {
+			std::cerr << ErrorCodeToString(nErr) << '\n';
+			handle_ = std::numeric_limits<unsigned long>::quiet_NaN();
+			return nErr;
+		}
+
+//		nErr = plc_->registerVariableCallback(this, adsNotificationAttrib);
+		nErr = PLC::registerVariableCallback(this, adsNotificationAttrib);
+		if (nErr){
+			std::cerr << ErrorCodeToString(nErr) << '\n';
+			return nErr;
+		}
+		std::cout << "Notification: " << hNotification_ << "\n\n";
+		std::cout.flush();
+
+	}
+	else {
+		std::cout << name_ << " as already a notification attached.\n";
+	}
+	return hNotification_;
+}
+
+
+unsigned long AdsVariable::unregisterCallback()
+{
+	unsigned long           nErr = ADSERR_NOERR;
+
+	if (hNotification_ != std::numeric_limits<unsigned long>::quiet_NaN()) {
+//		nErr = plc_->unregisterVariableCallback(hUser_, hNotification_);
+		nErr = PLC::unregisterVariableCallback(hUser_, hNotification_);
+	}
+	return nErr;
+}
+
+void AdsVariable::callback(AdsNotificationHeader* pNotification)
+{
+	assert(pNotification->cbSampleSize == size_);
+	std::lock_guard<std::mutex> lock(valueMutex_);
+	lastValueChar_.assign(pNotification->data, pNotification->data + size_);
+	lastValue_ = std::string(lastValueChar_.data(), size_);
+
+	py::gil_scoped_acquire acquire;
+	for (auto f : callbackFunctions_) {
+		f(lastValue_);
+	}
+}
+
 void AdsVariable::printInfos() const
 {
 	std::cout << name_ << " / " << flags_ << " / " << type_ << " / " << size_  <<  " / "  << dataType_;
 	std::cout << " / " << std::boolalpha << isReference();
 	std::cout << " / " <<  std::hex << iGroup_ << " / " << iOffs_ << std::endl;
+}
+
+AmsAddr AdsVariable::addr()
+{
+	return addr_;
 }
 
 
@@ -223,13 +329,23 @@ void init_variable(py::module &m) {
     	.def("isReadOnly", &AdsVariable::isReadOnly)
         .def("updateValue", [](AdsVariable& variable)
         		{
-    				std::cout << "updateValue\n";
 					py::gil_scoped_release gil; // release GIL lock
-    				std::cout << "Gil released\n";
 					variable.updateValue();
-    				std::cout << "Update finish\n";
+        		})
+        .def("registerCallback", &AdsVariable::registerCallback, R"mydelimiter(
+                Register a callback. To add a function to the callback, use 'addCallbackFunction'.
 
-        		} )
+                - **parameters**,
+                    :param cycleTime: The ADS server checks whether the variable has changed after this time interval. The unit is 100 ns.
+                    :param maxDelay: The notification's callback function is invoked at the latest when this time has elapsed. The unit is 100 ns.                
+            )mydelimiter")
+        .def("unregisterCallback", [](AdsVariable& variable)
+        		{
+    				py::gil_scoped_release gil; // release GIL lock
+    				return variable.unregisterCallback();
+        		})
+        .def("addCallbackFunction", &AdsVariable::addCallbackFunction)
+        .def("removeAllCallbackFunctions", &AdsVariable::removeAllCallbackFunctions)
         .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
         .def("writeValue", &AdsVariable::writeValue)

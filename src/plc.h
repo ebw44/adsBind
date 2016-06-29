@@ -26,6 +26,7 @@ public:
 	unsigned short				deviceState()		const	{ return deviceState_; }
 	long						lastErrorCode()		const	{ return lastStatusError_; }
 	std::vector<AdsVariable>    variables() 				{ return variables_; }
+	AmsAddr						addr() 				const   { return addr_; }
 	std::array<uint8_t, 6>      AmsNetId() 			const;
 	unsigned short           	AmsPort() 			const 	{ return addr_.port; }
 	py::bytes                   symbols() 			const   { return std::string(symbols_.data(), symbols_.size()); }
@@ -33,19 +34,27 @@ public:
 	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
 
 	long						queryVariablesDeclaration();
-	AdsVariable 				PLC::createVariableFromName(std::string name) const;
-	AdsVariable 				PLC::createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size) const;
+	AdsVariable 				createVariableFromName(std::string name);
+	AdsVariable 				createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size);
 
 
 	void						test();
-	unsigned long				registerCallback();
-	unsigned long				unregisterCallback(unsigned long hNotification);
+	static void PLC::CallbackVariable(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser);
+	static unsigned long				registerVariableCallback(AdsVariable *variable, AdsNotificationAttrib &adsNotificationAttrib);
+	static unsigned long 				unregisterVariableCallback(uint32_t hUser, unsigned long &hNotification);
+	unsigned long				registerStateCallback();
+	unsigned long				unregisterStateCallback(unsigned long hNotification);
+
 
 private:
+	static std::map<uint64_t, PLC*>	plcs_;
+	static std::map<uint32_t, AdsVariable*>	varNotifications_;	 // Variable notifications map
+
 	void        				updateStatus();
 
 
 	AmsAddr                     	addr_;
+	uint64_t						addrHash_;
 	unsigned short                  adsState_;
 	unsigned short                  deviceState_;
 	long							lastStatusError_;
@@ -55,7 +64,7 @@ private:
 	std::vector<char>				symbols_;				// Symbols declaration
 	std::vector<char>				dataTypeChar_;
 
-	std::vector<unsigned long>		hNotifications_;
+	std::vector<unsigned long>		hNotifications_;		// list of hNotification of plc (the one of the variables are store in the variable)
 
 };
 

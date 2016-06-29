@@ -2,6 +2,8 @@
 
 #define NOMINMAX
 #include <windows.h>
+#include <functional>
+
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 
@@ -21,7 +23,8 @@ class AdsVariable {
         AdsVariable::AdsVariable(const AmsAddr &addr, std::string name, unsigned long iGroup,
         						unsigned long	iOffs, unsigned long size , uint32_t dataType,
 								 unsigned long flag, std::string type, std::string comment);
-		const std::string	   &name()       	   const { return name_; }
+        ~AdsVariable();
+        const std::string	   &name()       	   const { return name_; }
 		bool  			 	   isPersistent()	   const { return (flags_ & ADSSYMBOLFLAG_PERSISTENT) != 0;}
 		bool  			 	   isReference()	   const { return (flags_ & ADSSYMBOLFLAG_REFERENCETO) != 0;}
 		bool  			 	   isReadOnly()	       const { return (flags_ & ADSSYMBOLFLAG_READONLY) != 0;}
@@ -33,7 +36,16 @@ class AdsVariable {
 		unsigned	long	   flags()  	 	   const { return flags_; }
 		unsigned	long	   group()  	 	   const { return iGroup_; }
 		unsigned	long	   offset()  	 	   const { return iOffs_; }
+		unsigned	long	   handle()  	 	   const { return handle_; }
+		unsigned	long	   &hNotification()    		 { return hNotification_; }
+		void				   setUserHandle(uint32_t hUser)   		 { hUser_ = hUser; }
 
+
+        unsigned long			registerCallback(unsigned long cycleTime, unsigned long maxDelay);
+        unsigned long			unregisterCallback();
+        void					callback(AdsNotificationHeader* pNotification);
+        void					addCallbackFunction(std::function<int(py::bytes)> func) { callbackFunctions_.push_back(func); }
+        void					removeAllCallbackFunctions()	{ callbackFunctions_.clear(); }
 
         void	    	        updateValue();
         py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
@@ -42,7 +54,9 @@ class AdsVariable {
     	std::vector<AdsVariable>	children(const DataType &dataType)     const;
         py::bytes			    adsSymbolEntry()   const;
 
-    	void				   printInfos() const;
+    	void					printInfos() const;
+
+    	AmsAddr					addr();
 
     private:
         AmsAddr                 addr_;
@@ -56,6 +70,12 @@ class AdsVariable {
     	unsigned	long		flags_;
 
     	std::string				lastValue_;			// lastValue received through ADS
-    	std::vector<char>		lastValueChar_;			// lastValue received through ADS
+    	std::vector<char>		lastValueChar_;		// lastValue received through ADS
+
+    	unsigned long			handle_;			// variable handle
+    	unsigned long			hNotification_;		// notification handle
+    	uint32_t				hUser_;				// user handle for notification
+
+    	std::vector<std::function<int(py::bytes)>>	callbackFunctions_;
 
 };
