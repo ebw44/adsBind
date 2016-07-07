@@ -92,6 +92,7 @@ void init_DataType(py::module &m) {
         .def("typeHashValue", &DataType::typeHashValue)
         .def("dataType", &DataType::dataType)
         .def("nSubItems", &DataType::nSubItems)
+    	.def("offset", &DataType::offset)
         .def("children", &DataType::children);
 }
 

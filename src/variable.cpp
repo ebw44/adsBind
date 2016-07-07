@@ -95,7 +95,8 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 
 	nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_INFOBYNAMEEX, 0x0, sizeof(buffer), buffer, (unsigned long) name.size(), &(name.front()));
 	if (nErr) {
-		std::cerr << ErrorCodeToString(nErr) ;
+		// TODO: convert to custom exception when https://github.com/pybind/pybind11/issues/246 is available
+		throw std::runtime_error(ErrorCodeToString(nErr));
 	}
 	PAdsSymbolEntry pAdsSymbolEntry = (PAdsSymbolEntry)buffer;
 	name_       = PADSSYMBOLNAME(pAdsSymbolEntry);
@@ -165,7 +166,7 @@ void AdsVariable::updateValue()
 	std::lock_guard<std::mutex> lock(valueMutex_);
 	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {
 //	if (getValue(addr_, name_, size_, lastValueChar_.data())) {
-		std::cerr << "\twhen getting the value of " << name_ << std::endl;
+		std::cerr << "\twhen updating the value of " << name_ << std::endl;
 		// TODO: Should we do something with the value
 	}
 	lastValue_ = std::string(lastValueChar_.data(), size_);
@@ -252,16 +253,13 @@ unsigned long AdsVariable::registerCallback(unsigned long cycleTime, unsigned lo
 		else if (nErr) {
 			std::cerr << ErrorCodeToString(nErr) << '\n';
 			handle_ = std::numeric_limits<unsigned long>::quiet_NaN();
+			throw std::runtime_error(ErrorCodeToString(nErr));
 			return nErr;
 		}
 
 //		nErr = plc_->registerVariableCallback(this, adsNotificationAttrib);
 		nErr = PLC::registerVariableCallback(this, adsNotificationAttrib);
-		if (nErr){
-			std::cerr << ErrorCodeToString(nErr) << '\n';
-			return nErr;
-		}
-		std::cout << "Notification: " << hNotification_ << "\n\n";
+		std::cout << "Notification " << hNotification_ << " was created for '" << name_<< "'\n";
 		std::cout.flush();
 
 	}
@@ -285,14 +283,21 @@ unsigned long AdsVariable::unregisterCallback()
 
 void AdsVariable::callback(AdsNotificationHeader* pNotification)
 {
+	std::cout << " for '" << name_ << "'\n";
 	assert(pNotification->cbSampleSize == size_);
+	std::string value;
+	{
 	std::lock_guard<std::mutex> lock(valueMutex_);
 	lastValueChar_.assign(pNotification->data, pNotification->data + size_);
 	lastValue_ = std::string(lastValueChar_.data(), size_);
-
-	py::gil_scoped_acquire acquire;
-	for (auto f : callbackFunctions_) {
-		f(lastValue_);
+	value = lastValue_;
+	}
+	if (enablePythonCallback_ && (callbackFunctions_.size() > 0)) {
+		py::gil_scoped_acquire acquire;
+		for (auto f : callbackFunctions_) {
+				f(value);
+		}
+		py::gil_scoped_release gil;
 	}
 }
 
@@ -307,6 +312,10 @@ AmsAddr AdsVariable::addr()
 {
 	return addr_;
 }
+
+
+// static variables
+bool				AdsVariable::enablePythonCallback_ = true;
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -332,13 +341,19 @@ void init_variable(py::module &m) {
 					py::gil_scoped_release gil; // release GIL lock
 					variable.updateValue();
         		})
-        .def("registerCallback", &AdsVariable::registerCallback, R"mydelimiter(
-                Register a callback. To add a function to the callback, use 'addCallbackFunction'.
-
-                - **parameters**,
-                    :param cycleTime: The ADS server checks whether the variable has changed after this time interval. The unit is 100 ns.
-                    :param maxDelay: The notification's callback function is invoked at the latest when this time has elapsed. The unit is 100 ns.                
-            )mydelimiter")
+//        .def("registerCallback", &AdsVariable::registerCallback, R"mydelimiter(
+//                Register a callback. To add a function to the callback, use 'addCallbackFunction'.
+//
+//                - **parameters**,
+//                    :param cycleTime: The ADS server checks whether the variable has changed after this time interval. The unit is 100 ns.
+//                    :param maxDelay: The notification's callback function is invoked at the latest when this time has elapsed. The unit is 100 ns.
+//            )mydelimiter")
+        .def("registerCallback", [](AdsVariable& variable, unsigned long cycleTime, unsigned long maxDelay)
+        		{
+    				py::gil_scoped_release gil; // release GIL lock
+//    				return variable.registerCallback(100*10000, 0);
+    				return variable.registerCallback(cycleTime, maxDelay);
+        		})
         .def("unregisterCallback", [](AdsVariable& variable)
         		{
     				py::gil_scoped_release gil; // release GIL lock
@@ -346,6 +361,8 @@ void init_variable(py::module &m) {
         		})
         .def("addCallbackFunction", &AdsVariable::addCallbackFunction)
         .def("removeAllCallbackFunctions", &AdsVariable::removeAllCallbackFunctions)
+        .def_static("enablePythonCallback", &AdsVariable::enablePythonCallback)
+        .def_static("disablePythonCallback", &AdsVariable::disablePythonCallback)
         .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
         .def("writeValue", &AdsVariable::writeValue)

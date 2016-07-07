@@ -46,6 +46,8 @@ class AdsVariable {
         void					callback(AdsNotificationHeader* pNotification);
         void					addCallbackFunction(std::function<int(py::bytes)> func) { callbackFunctions_.push_back(func); }
         void					removeAllCallbackFunctions()	{ callbackFunctions_.clear(); }
+        static void				enablePythonCallback()	{ enablePythonCallback_ = true; }
+        static void				disablePythonCallback()	{ enablePythonCallback_ = false; }
 
         void	    	        updateValue();
         py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
@@ -76,6 +78,7 @@ class AdsVariable {
     	unsigned long			hNotification_;		// notification handle
     	uint32_t				hUser_;				// user handle for notification
 
+    	static bool				enablePythonCallback_;
     	std::vector<std::function<int(py::bytes)>>	callbackFunctions_;
 
 };

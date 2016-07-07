@@ -110,6 +110,9 @@ PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 //	nErr = AdsSyncSetTimeout(1000);
 	// Open communication port on the ADS router
 	nPort = AdsPortOpen();
+	// TODO: Use AdsPortOpenEx(). It require to update AdsVariable to use xxxEx functions
+//	nPort = AdsPortOpenEx();
+//	std::cout << "nPort :" << nPort << std::endl;
 	addrHash_ =  _getAmsID(addr_);
 	plcs_.insert( std::pair<uint64_t, PLC*> (addrHash_, this));
 }
@@ -239,7 +242,7 @@ AdsVariable PLC::createVariableFromIndex(std::string name, unsigned long iGroup,
 void PLC::CallbackVariable(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser)
 {
 
-	  std::cout << "Notification: " << pNotification->hNotification << '\n';
+	  std::cout << "Notification: " << pNotification->hNotification << ' ';
 
 	  if (false) {
 		  SYSTEMTIME              SystemTime, LocalTime;
@@ -297,6 +300,9 @@ unsigned long PLC::registerVariableCallback(AdsVariable *pVariable, AdsNotificat
 	else {
 		nErr = AdsSyncAddDeviceNotificationReq(&pVariable->addr(), pVariable->group(),
 				pVariable->offset(), &adsNotificationAttrib, &PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
+	}
+	if (nErr) {
+		throw std::runtime_error(ErrorCodeToString(nErr));
 	}
 	varNotifications_.insert( std::pair<uint32_t, AdsVariable*> (hUser, pVariable));
 	pVariable->setUserHandle(hUser);
