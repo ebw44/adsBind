@@ -78,7 +78,8 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 		flags_(pAdsSymbolEntry->flags),
 		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
 		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hUser_(std::numeric_limits<unsigned long>::quiet_NaN())
+		hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		lastCallbackTimeStamp_(0)
 {
 	lastValueChar_.resize(size_);
 }
@@ -87,7 +88,8 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 		addr_(addr),
 		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN())
+		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		lastCallbackTimeStamp_(0)
 {
 	long    			  nErr = ADSERR_NOERR;
 	PAmsAddr 		      pAddr = &addr_;
@@ -124,7 +126,8 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 //	flags_		= pAdsSymbolEntry->flags;
 		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
 		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hUser_(std::numeric_limits<unsigned long>::quiet_NaN())
+		hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		lastCallbackTimeStamp_(0)
 {
 // TODO: initialize everything else.
 	lastValueChar_.resize(size_);
@@ -143,7 +146,8 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 		flags_(flag),
 		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
 		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hUser_(std::numeric_limits<unsigned long>::quiet_NaN())
+		hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		lastCallbackTimeStamp_(0)
 {
 	lastValueChar_.resize(size_);
 }
@@ -291,7 +295,9 @@ void AdsVariable::callback(AdsNotificationHeader* pNotification)
 	lastValueChar_.assign(pNotification->data, pNotification->data + size_);
 	lastValue_ = std::string(lastValueChar_.data(), size_);
 	value = lastValue_;
+	lastCallbackTimeStamp_ = pNotification->nTimeStamp;
 	}
+
 	if (enablePythonCallback_ && (callbackFunctions_.size() > 0)) {
 		py::gil_scoped_acquire acquire;
 		for (auto f : callbackFunctions_) {
@@ -364,6 +370,7 @@ void init_variable(py::module &m) {
         .def_static("enablePythonCallback", &AdsVariable::enablePythonCallback)
         .def_static("disablePythonCallback", &AdsVariable::disablePythonCallback)
         .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)
+        .def("lastCallbackTimeStamp", &AdsVariable::lastCallbackTimeStamp)
         .def("valueAsByteArray", &AdsVariable::valueAsByteArray)
         .def("writeValue", &AdsVariable::writeValue)
         .def("setType", &AdsVariable::setType)

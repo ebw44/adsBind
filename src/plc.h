@@ -18,6 +18,7 @@ class PLC
 {
 public:
 	PLC(const std::array<uint8_t, 6>  &address, unsigned short port);
+	PLC(unsigned short port);
 	~PLC();
 
 	std::tuple<unsigned short, unsigned short> status() { updateStatus();

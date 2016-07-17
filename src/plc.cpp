@@ -52,6 +52,11 @@ void __stdcall RouterCall (long nReason)
   std::cout.flush ();
 }
 
+long setTimeOut(long t){
+	long			 nErr;
+	nErr = AdsSyncSetTimeout(t);
+	return nErr;
+}
 
 AmsAddr _getAmsAddr(const std::array<uint8_t, 6>  &address, unsigned short port) {
     AmsAddr               Addr;
@@ -98,7 +103,6 @@ long _status(AmsAddr addr, unsigned short &adsState, unsigned short &deviceState
 }
 
 
-
 PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 		addr_(_getAmsAddr(address, port)),
 		adsState_(6),
@@ -106,13 +110,29 @@ PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 		lastStatusError_(0)
 {
 	long  	 		 nPort;
-//	long			 nErr;
-//	nErr = AdsSyncSetTimeout(1000);
 	// Open communication port on the ADS router
 	nPort = AdsPortOpen();
 	// TODO: Use AdsPortOpenEx(). It require to update AdsVariable to use xxxEx functions
 //	nPort = AdsPortOpenEx();
 //	std::cout << "nPort :" << nPort << std::endl;
+	addrHash_ =  _getAmsID(addr_);
+	plcs_.insert( std::pair<uint64_t, PLC*> (addrHash_, this));
+}
+
+
+PLC::PLC(unsigned short port):
+		adsState_(6),
+		deviceState_(0),
+		lastStatusError_(0)
+{
+	long                    nErr;
+	long  	 		 nPort;
+	// Open communication port on the ADS router
+	nPort = AdsPortOpen();
+	// TODO: Use AdsPortOpenEx(). It require to update AdsVariable to use xxxEx functions
+//	nPort = AdsPortOpenEx();
+	nErr = AdsGetLocalAddress(&addr_);
+	addr_.port = port;
 	addrHash_ =  _getAmsID(addr_);
 	plcs_.insert( std::pair<uint64_t, PLC*> (addrHash_, this));
 }
@@ -383,6 +403,7 @@ std::map<uint32_t, AdsVariable*>	PLC::varNotifications_;
 void init_PLC(py::module &m) {
     py::class_<PLC>(m, "PLC")
 		.def(py::init<const std::array<uint8_t, 6>  &, unsigned short >())
+		.def(py::init<unsigned short >())
         .def("status", [](PLC& plc) {
         py::gil_scoped_release gil; // release GIL lock
         auto res = plc.status();
@@ -402,4 +423,5 @@ void init_PLC(py::module &m) {
         .def("registerStateCallback", &PLC::registerStateCallback)
         .def("unregisterStateCallback", &PLC::unregisterStateCallback)
         .def("test", &PLC::test);
+    m.def("setTimeOut", &setTimeOut);
 }

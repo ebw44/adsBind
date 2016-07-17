@@ -51,6 +51,7 @@ class AdsVariable {
 
         void	    	        updateValue();
         py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
+        int64_t            		lastCallbackTimeStamp() const { return lastCallbackTimeStamp_;}
         py::bytes    	        valueAsByteArray();
         long					writeValue(py::bytes value);
     	std::vector<AdsVariable>	children(const DataType &dataType)     const;
@@ -73,6 +74,7 @@ class AdsVariable {
 
     	std::string				lastValue_;			// lastValue received through ADS
     	std::vector<char>		lastValueChar_;		// lastValue received through ADS
+    	int64_t            		lastCallbackTimeStamp_;	// time of the last callback
 
     	unsigned long			handle_;			// variable handle
     	unsigned long			hNotification_;		// notification handle
