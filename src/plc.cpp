@@ -155,6 +155,30 @@ PLC::~PLC()
 	std::cout << "  connection closed.\n";
 }
 
+long PLC::run()
+{
+	long  	 		 nErr;
+	unsigned short   nDeviceState = 0;
+	void     		 *pData = NULL;
+
+	nErr = AdsSyncWriteControlReq (&addr_, ADSSTATE_RUN, nDeviceState, 0, pData);
+	if (nErr) std::cerr << ErrorCodeToString(nErr) ;
+
+	return nErr;
+}
+
+long PLC::stop()
+{
+	long  	 		 nErr;
+	unsigned short   nDeviceState = 0;
+	void     		 *pData = NULL;
+
+	nErr = AdsSyncWriteControlReq (&addr_, ADSSTATE_STOP , nDeviceState, 0, pData);
+	if (nErr) std::cerr << ErrorCodeToString(nErr) ;
+
+	return nErr;
+}
+
 
 void PLC::updateStatus()
 {
@@ -409,6 +433,8 @@ void init_PLC(py::module &m) {
         auto res = plc.status();
         return res;						//
     }, "Wait for more messages")
+        .def("run", &PLC::run)
+        .def("stop", &PLC::stop)
         .def("variables", &PLC::variables)
         .def("AmsNetId", &PLC::AmsNetId)
         .def("AmsPort", &PLC::AmsPort)

@@ -27,7 +27,7 @@ public:
 	uint32_t         	   typeHashValue()     const { return typeHashValue_; }
 	uint32_t         	   dataType() 	       const { return dataType_; }
 	size_t   			   nSubItems()         const { return children_.size(); }
-	const DataType&        children(size_t)    const;
+	const DataType&        children(size_t i)    const;
 
 
 private:

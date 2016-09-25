@@ -34,6 +34,8 @@ public:
 	py::bytes                   dataTypeChar() 		const   { return std::string(dataTypeChar_.data(), dataTypeChar_.size()); }
 	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
 
+	long						run() ;
+	long						stop() ;
 	long						queryVariablesDeclaration();
 	AdsVariable 				createVariableFromName(std::string name);
 	AdsVariable 				createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size);
