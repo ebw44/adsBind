@@ -1,9 +1,14 @@
 #include "variable.h"
+#include <assert.h>
 
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
+#ifdef PYTHON
 #include <pybind11/stl.h>
 #include <pybind11/functional.h>
+#endif
+
+#include <iostream>
 #include <mutex>
 #include "adsTools.h"
 
@@ -177,35 +182,10 @@ void AdsVariable::updateValue()
 }
 
 
-py::bytes AdsVariable::valueAsByteArray()
-{
-	std::lock_guard<std::mutex> lock(valueMutex_);
-	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {	// use index
-//	if (getValue(addr_, name_, size_, lastValueChar_.data())) {				// use name
-		std::cerr << "\twhen getting the value of " << name_ << std::endl;
-		// TODO: Should we do something with the value
-	}
-	lastValue_ = std::string(lastValueChar_.data(), size_);
-    return lastValue_;
-}
-
-long AdsVariable::writeValue(py::bytes value)
-{
-	long	nErr;
-	std::string data = (std::string) value;
-
-	nErr = _writeValue(addr_, iGroup_, iOffs_, size_, (char*)data.data());
-	if (nErr) {
-		std::cerr << "\twhen writing the value of " << name_ << std::endl;
-		// TODO: Should we do something with the value
-	}
-    return nErr;
-}
-
 std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 {
 	std::vector<AdsVariable>	res;
-	for (int j = 0 ; j < dataType.nSubItems(); j++) {
+	for (size_t j = 0 ; j < dataType.nSubItems(); j++) {
 		DataType child = dataType.children(j);
 		auto childPostfix = child.name();
 		std::string childName = name_ ;
@@ -297,7 +277,7 @@ void AdsVariable::callback(AdsNotificationHeader* pNotification)
 	value = lastValue_;
 	lastCallbackTimeStamp_ = pNotification->nTimeStamp;
 	}
-
+#ifdef PYTHON
 	if (enablePythonCallback_ && (callbackFunctions_.size() > 0)) {
 		py::gil_scoped_acquire acquire;
 		for (auto f : callbackFunctions_) {
@@ -305,6 +285,7 @@ void AdsVariable::callback(AdsNotificationHeader* pNotification)
 		}
 		py::gil_scoped_release gil;
 	}
+#endif
 }
 
 void AdsVariable::printInfos() const
@@ -319,6 +300,34 @@ AmsAddr AdsVariable::addr()
 	return addr_;
 }
 
+
+#ifdef PYTHON
+
+py::bytes AdsVariable::valueAsByteArray()
+{
+	std::lock_guard<std::mutex> lock(valueMutex_);
+	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {	// use index
+																			//	if (getValue(addr_, name_, size_, lastValueChar_.data())) {				// use name
+		std::cerr << "\twhen getting the value of " << name_ << std::endl;
+		// TODO: Should we do something with the value
+	}
+	lastValue_ = std::string(lastValueChar_.data(), size_);
+	return lastValue_;
+}
+
+
+long AdsVariable::writeValue(py::bytes value)
+{
+	long	nErr;
+	std::string data = (std::string) value;
+
+	nErr = _writeValue(addr_, iGroup_, iOffs_, size_, (char*)data.data());
+	if (nErr) {
+		std::cerr << "\twhen writing the value of " << name_ << std::endl;
+		// TODO: Should we do something with the value
+	}
+	return nErr;
+}
 
 // static variables
 bool				AdsVariable::enablePythonCallback_ = true;
@@ -377,3 +386,4 @@ void init_variable(py::module &m) {
         .def("children", &AdsVariable::children);
 }
 
+#endif

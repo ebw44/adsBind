@@ -77,6 +77,8 @@ const DataType& DataType::children(size_t i) const
 	return (children_.at(i));
 }
 
+
+#ifdef PYTHON
 ////////////////////////////////////////////////////////////////////////////////
 // 							Python binding
 ////////////////////////////////////////////////////////////////////////////////
@@ -96,3 +98,4 @@ void init_DataType(py::module &m) {
         .def("children", &DataType::children);
 }
 
+#endif

@@ -30,6 +30,7 @@ ext_modules = [
             get_pybind_include(),
             get_pybind_include(user=True)
         ],
+        define_macros = [('PYTHON', '1')],
         libraries = ['TcAdsDll'],
         library_dirs = [r'C:\sdk\TcAdsDll\x64'],
         language='c++',

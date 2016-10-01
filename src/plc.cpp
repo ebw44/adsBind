@@ -1,6 +1,8 @@
 #include "plc.h"
 
 #include <iostream>
+#include <array>
+#include <assert.h>
 
 #include "adsTools.h"
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
@@ -339,11 +341,11 @@ unsigned long PLC::registerVariableCallback(AdsVariable *pVariable, AdsNotificat
 	}
 	if (pVariable->handle() != std::numeric_limits<unsigned long>::quiet_NaN()){	// Try to use handle
 		nErr = AdsSyncAddDeviceNotificationReq(&pVariable->addr(), ADSIGRP_SYM_VALBYHND,
-				pVariable->handle(), &adsNotificationAttrib, &PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
+				pVariable->handle(), &adsNotificationAttrib, PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
 	}
 	else {
 		nErr = AdsSyncAddDeviceNotificationReq(&pVariable->addr(), pVariable->group(),
-				pVariable->offset(), &adsNotificationAttrib, &PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
+				pVariable->offset(), &adsNotificationAttrib, PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
 	}
 	if (nErr) {
 		throw std::runtime_error(ErrorCodeToString(nErr));
@@ -420,6 +422,7 @@ std::map<uint64_t, PLC*>	PLC::plcs_;
 std::map<uint32_t, AdsVariable*>	PLC::varNotifications_;
 
 
+#ifdef PYTHON
 ////////////////////////////////////////////////////////////////////////////////
 // 							Python binding
 ////////////////////////////////////////////////////////////////////////////////
@@ -451,3 +454,4 @@ void init_PLC(py::module &m) {
         .def("test", &PLC::test);
     m.def("setTimeOut", &setTimeOut);
 }
+#endif

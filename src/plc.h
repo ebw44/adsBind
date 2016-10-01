@@ -2,13 +2,17 @@
 
 #define NOMINMAX
 #include <windows.h>
+#include <map>
+
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 
 // pybind11 for python binding
+#ifdef PYTHON
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 namespace py = pybind11;
+#endif
 
 #include "variable.h"
 #include "dataType.h"
@@ -30,8 +34,6 @@ public:
 	AmsAddr						addr() 				const   { return addr_; }
 	std::array<uint8_t, 6>      AmsNetId() 			const;
 	unsigned short           	AmsPort() 			const 	{ return addr_.port; }
-	py::bytes                   symbols() 			const   { return std::string(symbols_.data(), symbols_.size()); }
-	py::bytes                   dataTypeChar() 		const   { return std::string(dataTypeChar_.data(), dataTypeChar_.size()); }
 	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
 
 	long						run() ;
@@ -40,14 +42,17 @@ public:
 	AdsVariable 				createVariableFromName(std::string name);
 	AdsVariable 				createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size);
 
-
 	void						test();
-	static void PLC::CallbackVariable(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser);
+	static void __stdcall PLC::CallbackVariable(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser);
 	static unsigned long				registerVariableCallback(AdsVariable *variable, AdsNotificationAttrib &adsNotificationAttrib);
 	static unsigned long 				unregisterVariableCallback(uint32_t hUser, unsigned long &hNotification);
 	unsigned long				registerStateCallback();
 	unsigned long				unregisterStateCallback(unsigned long hNotification);
 
+#ifdef PYTHON
+	py::bytes                   symbols() 			const   { return std::string(symbols_.data(), symbols_.size()); }
+	py::bytes                   dataTypeChar() 		const   { return std::string(dataTypeChar_.data(), dataTypeChar_.size()); }
+#endif
 
 private:
 	static std::map<uint64_t, PLC*>	plcs_;

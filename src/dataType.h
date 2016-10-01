@@ -2,13 +2,16 @@
 
 #define NOMINMAX
 #include <windows.h>
+#include <vector>
+
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 
 // pybind11 for python binding
+#ifdef PYTHON
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
-
+#endif
 
 class DataType
 {

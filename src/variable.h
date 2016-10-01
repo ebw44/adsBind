@@ -3,13 +3,16 @@
 #define NOMINMAX
 #include <windows.h>
 #include <functional>
+#include <vector>
 
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 
 // pybind11 for python binding
+#ifdef PYTHON
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
+#endif
 
 #include "dataType.h"
 
@@ -44,22 +47,22 @@ class AdsVariable {
         unsigned long			registerCallback(unsigned long cycleTime, unsigned long maxDelay);
         unsigned long			unregisterCallback();
         void					callback(AdsNotificationHeader* pNotification);
-        void					addCallbackFunction(std::function<int(py::bytes)> func) { callbackFunctions_.push_back(func); }
+
+        void	    	        updateValue();
+        int64_t            		lastCallbackTimeStamp() const { return lastCallbackTimeStamp_;}
+    	std::vector<AdsVariable>	children(const DataType &dataType)     const;
+    	void					printInfos() const;
+    	AmsAddr					addr();
+        
+#ifdef PYTHON
+        py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
+        py::bytes    	        valueAsByteArray();
+		void					addCallbackFunction(std::function<int(py::bytes)> func) { callbackFunctions_.push_back(func); }
         void					removeAllCallbackFunctions()	{ callbackFunctions_.clear(); }
         static void				enablePythonCallback()	{ enablePythonCallback_ = true; }
         static void				disablePythonCallback()	{ enablePythonCallback_ = false; }
-
-        void	    	        updateValue();
-        py::bytes    	        lastValueAsByteArray() const { return lastValue_ ;}
-        int64_t            		lastCallbackTimeStamp() const { return lastCallbackTimeStamp_;}
-        py::bytes    	        valueAsByteArray();
         long					writeValue(py::bytes value);
-    	std::vector<AdsVariable>	children(const DataType &dataType)     const;
-        py::bytes			    adsSymbolEntry()   const;
-
-    	void					printInfos() const;
-
-    	AmsAddr					addr();
+#endif
 
     private:
         AmsAddr                 addr_;
@@ -80,7 +83,8 @@ class AdsVariable {
     	unsigned long			hNotification_;		// notification handle
     	uint32_t				hUser_;				// user handle for notification
 
+#ifdef PYTHON
     	static bool				enablePythonCallback_;
     	std::vector<std::function<int(py::bytes)>>	callbackFunctions_;
-
+#endif
 };
