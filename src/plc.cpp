@@ -1,7 +1,6 @@
 #include "plc.h"
 
 #include <iostream>
-#include <array>
 #include <assert.h>
 
 #include "adsTools.h"
@@ -141,35 +140,6 @@ PLC::~PLC()
 	std::cout << "  connection closed.\n";
 }
 
-PLC::PLC(const PLC & other):
-	addr_(other.addr_),
-	adsState_(6),
-	deviceState_(0),
-	lastStatusError_(0)
-{
-	//std::cout << "PLC::PLC for " ;
-	printAmsNetId(other.addr_);
-
-	long  	 		 nPort;
-	// Open communication port on the ADS router
-	nPort = AdsPortOpen();
-}
-
-
-PLC & PLC::operator=(const PLC & other)
-{
-	if (this != &other) // protect against invalid self-assignment
-	{
-		//std::cout << "PLC::operator= for ";
-		//printAmsNetId(other.addr_);
-		addr_ = other.addr_;
-		adsState_ = other.adsState_;
-		deviceState_ = other.deviceState_;
-		lastStatusError_ = other.lastStatusError_;
-	}
-	return *this;
-}
-
 long PLC::run()
 {
 	long  	 		 nErr;
@@ -256,8 +226,7 @@ long PLC::queryVariablesDeclaration()
     variables_.clear();
     for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nSymbols; uiIndex++)
     {
-    	AdsVariable v(addr_, pAdsSymbolEntry);
-    	variables_.push_back(v);
+    	variables_.emplace_back(addr_, pAdsSymbolEntry);
     	pAdsSymbolEntry = PADSNEXTSYMBOLENTRY(pAdsSymbolEntry);
 	}
 
@@ -278,22 +247,14 @@ long PLC::queryVariablesDeclaration()
 AdsVariable PLC::createVariableFromName(std::string	name)
 {
 	AdsVariable v(addr_, name);
-	variables_.push_back(v);
 	return v;
-//	variables_.emplace_back(this, name);
-//	return variables_.back();
-//	return AdsVariable(this, name);
 }
 
 
 AdsVariable PLC::createVariableFromIndex(std::string name, unsigned long iGroup, unsigned long	iOffs, unsigned long size)
 {
 	AdsVariable v(addr_, name, iGroup, iOffs, size);
-	variables_.push_back(v);
 	return v;
-//	variables_.emplace_back(this, name, iGroup, iOffs, size);
-//	return variables_.back();
-//	return AdsVariable(this, name, iGroup, iOffs, size);
 }
 
 
@@ -352,7 +313,7 @@ unsigned long PLC::registerVariableCallback(AdsVariable *pVariable, AdsNotificat
 	else {
 		hUser = varNotifications_.rbegin()->first +1;
 	}
-	if (pVariable->handle() != std::numeric_limits<unsigned long>::quiet_NaN()){	// Try to use handle
+	if (pVariable->handle() != 0){	// Try to use handle
 		nErr = AdsSyncAddDeviceNotificationReq(&pVariable->addr(), ADSIGRP_SYM_VALBYHND,
 				pVariable->handle(), &adsNotificationAttrib, PLC::CallbackVariable, hUser, &(pVariable->hNotification()));
 	}
@@ -381,7 +342,7 @@ unsigned long PLC::unregisterVariableCallback(uint32_t hUser, unsigned long &hNo
 	}
 	else {
 		varNotifications_.erase(hUser);
-		hNotification = std::numeric_limits<unsigned long>::quiet_NaN();
+		hNotification = 0;
 		// NB: do we want to set hUser of variable to something.
 	}
 	return nErr;

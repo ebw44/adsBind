@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <map>
+#include <array>
 
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
@@ -24,15 +25,17 @@ public:
 	PLC(const std::array<uint8_t, 6>  &address, unsigned short port);
 	PLC(unsigned short port);
 	~PLC();
-	PLC(const PLC& that);
-	PLC& operator=(const PLC& that);
+	PLC(const PLC& that) = delete;
+	PLC& operator=(const PLC& that) = delete;
+	PLC(const PLC&& that) = delete;
+	PLC& operator=(const PLC&& that) = delete;
 
 	std::tuple<unsigned short, unsigned short> status() { updateStatus();
 								return std::make_tuple(adsState_, deviceState_); }
 	unsigned short				adsState()			const	{ return adsState_; }
 	unsigned short				deviceState()		const	{ return deviceState_; }
 	long						lastErrorCode()		const	{ return lastStatusError_; }
-	std::vector<AdsVariable>    variables() 				{ return variables_; }
+	const std::vector<AdsVariable>&    variables()  const   { return variables_; }
 	AmsAddr						addr() 				const   { return addr_; }
 	std::array<uint8_t, 6>      AmsNetId() 			const;
 	unsigned short           	AmsPort() 			const 	{ return addr_.port; }

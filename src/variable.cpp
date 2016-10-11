@@ -81,9 +81,9 @@ AdsVariable::AdsVariable():
 	size_(0),
 	dataType_(0),
 	flags_(0),
-	handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-	hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-	hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	handle_(0),
+	hNotification_(0),
+	hUser_(0),
 	lastCallbackTimeStamp_(0)
 {
 	//std::cout << "AdsVariable default constructor" << std::endl;
@@ -99,9 +99,9 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
         size_(pAdsSymbolEntry->size),
 		dataType_(pAdsSymbolEntry->dataType),
 		flags_(pAdsSymbolEntry->flags),
-		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		handle_(0),
+		hNotification_(0),
+		hUser_(0),
 		lastCallbackTimeStamp_(0)
 {
 	lastValueChar_.resize(size_);
@@ -111,8 +111,8 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 
 AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 		addr_(addr),
-		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		handle_(0),
+		hNotification_(0),
 		lastCallbackTimeStamp_(0)
 {
 	long    			  nErr = ADSERR_NOERR;
@@ -149,9 +149,9 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
         size_(size),
 //	dataType_	= pAdsSymbolEntry->dataType;
 //	flags_		= pAdsSymbolEntry->flags;
-		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		handle_(0),
+		hNotification_(0),
+		hUser_(0),
 		lastCallbackTimeStamp_(0)
 {
 // TODO: initialize everything else.
@@ -171,9 +171,9 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
         size_(size),
 		dataType_(dataType),
 		flags_(flag),
-		handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-		hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+		handle_(0),
+		hNotification_(0),
+		hUser_(0),
 		lastCallbackTimeStamp_(0)
 {
 	lastValueChar_.resize(size_);
@@ -192,9 +192,9 @@ iOffs_(iOffs),
 size_(size),
 dataType_(dataType),
 flags_(flag),
-handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+handle_(0),
+hNotification_(0),
+hUser_(0),
 lastCallbackTimeStamp_(0),
 plcDataTypesPtr_(plcDataTypesPtr)
 {
@@ -208,7 +208,7 @@ AdsVariable::~AdsVariable()
 		//std::cout << "AdsVariable::~AdsVariable for " << name_ << " , " << plcDataTypesPtr_.use_count() << std::endl;
 	unregisterCallback();
 	// release handle
-	if (handle_ != std::numeric_limits<unsigned long>::quiet_NaN()) {
+	if (handle_ != 0) {
 		nErr = AdsSyncWriteReq(&addr_, ADSIGRP_SYM_RELEASEHND, 0, sizeof(handle_), &handle_);
 		if (nErr) std::cerr << ErrorCodeToString(nErr) << '\n';
 	}
@@ -224,18 +224,18 @@ AdsVariable::AdsVariable(const AdsVariable & other):
 	size_(other.size_),
 	dataType_(other.dataType_),
 	flags_(other.flags_),
-	handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
-	hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
-	hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	handle_(0),
+	hNotification_(0),
+	hUser_(0),
 	lastCallbackTimeStamp_(0),
 	plcDataTypesPtr_(other.plcDataTypesPtr_)
 {
-	//std::cout << "AdsVariable::AdsVariable for " << other.name() << std::endl;
+	//std::cout << "AdsVariable::AdsVariable copy constructor for " << other.name() << std::endl;
 	lastValueChar_.resize(size_);
 	valueCharBeforeLastCallback_.resize(size_);
 }
 
-AdsVariable::AdsVariable(AdsVariable && other):
+AdsVariable::AdsVariable(AdsVariable&& other):
 	addr_(other.addr_),
 	name_(other.name_),
 	type_(other.type_),
@@ -248,12 +248,15 @@ AdsVariable::AdsVariable(AdsVariable && other):
 	handle_(other.handle_),
 	hNotification_(other.hNotification_),
 	hUser_(other.hUser_),
-	lastCallbackTimeStamp_(other.lastCallbackTimeStamp_),
-	plcDataTypesPtr_(std::move(other.plcDataTypesPtr_))
+	lastCallbackTimeStamp_(other.lastCallbackTimeStamp_)
 {
-	//std::cout << "AdsVariable::AdsVariable move constructor for " << name_ << " , " << plcDataTypesPtr_.use_count() << std::endl;
+	//std::cout << "AdsVariable::AdsVariable move constructor for " << name_ << std::endl;
 	lastValueChar_.resize(size_);
 	valueCharBeforeLastCallback_.resize(size_);
+	plcDataTypesPtr_.swap(other.plcDataTypesPtr_);
+	other.handle_ = 0;
+	other.hNotification_ = 0;
+	other.hUser_ = 0;
 }
 
 AdsVariable & AdsVariable::operator=(const AdsVariable & other)
@@ -278,9 +281,12 @@ AdsVariable & AdsVariable::operator=(AdsVariable && other)
 	hNotification_ = other.hNotification_;
 	hUser_ = other.hUser_;
 	lastCallbackTimeStamp_ = other.lastCallbackTimeStamp_;
-	plcDataTypesPtr_ = other.plcDataTypesPtr_;
+	plcDataTypesPtr_.swap(other.plcDataTypesPtr_);
 	lastValueChar_.resize(size_);
 	valueCharBeforeLastCallback_.resize(size_);
+	other.handle_ = 0;
+	other.hNotification_ = 0;
+	other.hUser_ = 0;
 	return *this;
 }
 
@@ -479,7 +485,7 @@ const std::string AdsVariable::valueAsString(std::vector<char> x, size_t offset)
 
 unsigned long AdsVariable::registerCallback(unsigned long cycleTime, unsigned long maxDelay)
 {
-	if (hNotification_ == std::numeric_limits<unsigned long>::quiet_NaN()) {
+	if (hNotification_ == 0) {
 		unsigned long          nErr;
 		PAmsAddr               pAddr = &addr_;
 		AdsNotificationAttrib  adsNotificationAttrib;
@@ -494,13 +500,13 @@ unsigned long AdsVariable::registerCallback(unsigned long cycleTime, unsigned lo
 		nErr = AdsSyncReadWriteReq(pAddr, ADSIGRP_SYM_HNDBYNAME, 0x0, sizeof(handle_), &handle_, (unsigned long) name_.size(), &(name_.front()));
 		if (nErr == 1808) {
 			std::cout << "Using index instead of variable name for " << name_ << std::endl;
-			handle_ = std::numeric_limits<unsigned long>::quiet_NaN();
+			handle_ = 0;
 			printAmsNetId(addr_);
 			printInfos();
 		}
 		else if (nErr) {
 			std::cerr << ErrorCodeToString(nErr) << '\n';
-			handle_ = std::numeric_limits<unsigned long>::quiet_NaN();
+			handle_ = 0;
 			throw std::runtime_error(ErrorCodeToString(nErr));
 			return nErr;
 		}
@@ -522,7 +528,7 @@ unsigned long AdsVariable::unregisterCallback()
 {
 	unsigned long           nErr = ADSERR_NOERR;
 
-	if (hNotification_ != std::numeric_limits<unsigned long>::quiet_NaN()) {
+	if (hNotification_ != 0) {
 		unsigned long		hNotification = hNotification_;
 		nErr = PLC::unregisterVariableCallback(hUser_, hNotification_);
 		//std::cout << "Notification " << hNotification << " was removed for '" << name_<< "'\n";
