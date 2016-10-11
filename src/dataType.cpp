@@ -17,7 +17,6 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 		flags_(pDataType->flags),
 		hashValue_(pDataType->hashValue),
 		typeHashValue_(pDataType->typeHashValue)
-//		children
 {
 	for (int j = 0 ; j < pDataType->subItems; j++) {
 		children_.emplace_back(AdsDatatypeStructItem(pDataType, j));
@@ -52,6 +51,9 @@ DataType::DataType(PAdsDatatypeEntry pDataType) :
 				}
 			}
 		}
+		else {
+			throw std::runtime_error("Array of dim > 2 as not been implemented");
+		}
 
 	}
 }
@@ -67,7 +69,6 @@ DataType::DataType(PAdsDatatypeEntry pDataType, std::string	name, uint32_t offse
 		flags_(pDataType->flags),
 		hashValue_(pDataType->hashValue),
 		typeHashValue_(pDataType->typeHashValue)
-//		children_;
 {
 }
 

@@ -80,17 +80,6 @@ uint64_t _getAmsID(const AmsAddr &addr){
 	return res;
 }
 
-// This is 7 time slower
-//uint64_t _getAmsID(const AmsAddr &addr){
-//	uint64_t res = 0;
-//	res += addr.port;
-//	for (size_t i = 0; i<6; i++) {
-//		res = res << 8;
-//		res += ((uint64_t)addr.netId.b[5-i]);
-//	}
-//	return res;
-//}
-
 
 long _status(AmsAddr addr, unsigned short &adsState, unsigned short &deviceState)
 {
@@ -116,9 +105,6 @@ PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 	nPort = AdsPortOpen();
 	// TODO: Use AdsPortOpenEx(). It require to update AdsVariable to use xxxEx functions
 //	nPort = AdsPortOpenEx();
-//	std::cout << "nPort :" << nPort << std::endl;
-	addrHash_ =  _getAmsID(addr_);
-	plcs_.insert( std::pair<uint64_t, PLC*> (addrHash_, this));
 }
 
 
@@ -135,8 +121,6 @@ PLC::PLC(unsigned short port):
 //	nPort = AdsPortOpenEx();
 	nErr = AdsGetLocalAddress(&addr_);
 	addr_.port = port;
-	addrHash_ =  _getAmsID(addr_);
-	plcs_.insert( std::pair<uint64_t, PLC*> (addrHash_, this));
 }
 
 
@@ -155,6 +139,35 @@ PLC::~PLC()
 	if (nErr) std::cerr << ErrorCodeToString(nErr) ;
 
 	std::cout << "  connection closed.\n";
+}
+
+PLC::PLC(const PLC & other):
+	addr_(other.addr_),
+	adsState_(6),
+	deviceState_(0),
+	lastStatusError_(0)
+{
+	//std::cout << "PLC::PLC for " ;
+	printAmsNetId(other.addr_);
+
+	long  	 		 nPort;
+	// Open communication port on the ADS router
+	nPort = AdsPortOpen();
+}
+
+
+PLC & PLC::operator=(const PLC & other)
+{
+	if (this != &other) // protect against invalid self-assignment
+	{
+		//std::cout << "PLC::operator= for ";
+		//printAmsNetId(other.addr_);
+		addr_ = other.addr_;
+		adsState_ = other.adsState_;
+		deviceState_ = other.deviceState_;
+		lastStatusError_ = other.lastStatusError_;
+	}
+	return *this;
 }
 
 long PLC::run()
@@ -288,37 +301,37 @@ AdsVariable PLC::createVariableFromIndex(std::string name, unsigned long iGroup,
 void PLC::CallbackVariable(AmsAddr* pAddr, AdsNotificationHeader* pNotification, unsigned long hUser)
 {
 
-	  std::cout << "Notification: " << pNotification->hNotification << ' ';
+	  //std::cout << "Notification: " << pNotification->hNotification << ' ';
 
-	  if (false) {
-		  SYSTEMTIME              SystemTime, LocalTime;
-		  FILETIME                FileTime;
-		  LARGE_INTEGER           LargeInteger;
-		  TIME_ZONE_INFORMATION   TimeZoneInformation;
+#ifdef DEBUG
+		SYSTEMTIME              SystemTime, LocalTime;
+		FILETIME                FileTime;
+		LARGE_INTEGER           LargeInteger;
+		TIME_ZONE_INFORMATION   TimeZoneInformation;
 
-		  // Convert the timestamp into SYSTEMTIME
-		  LargeInteger.QuadPart = pNotification->nTimeStamp;
-		  FileTime.dwLowDateTime = (DWORD)LargeInteger.LowPart;
-		  FileTime.dwHighDateTime = (DWORD)LargeInteger.HighPart;
-		  FileTimeToSystemTime(&FileTime, &SystemTime);
+		// Convert the timestamp into SYSTEMTIME
+		LargeInteger.QuadPart = pNotification->nTimeStamp;
+		FileTime.dwLowDateTime = (DWORD)LargeInteger.LowPart;
+		FileTime.dwHighDateTime = (DWORD)LargeInteger.HighPart;
+		FileTimeToSystemTime(&FileTime, &SystemTime);
 
-		  // Convert the time value Zeit to local time
-		  GetTimeZoneInformation(&TimeZoneInformation);
-		  SystemTimeToTzSpecificLocalTime(&TimeZoneInformation, &SystemTime, &LocalTime);
+		// Convert the time value Zeit to local time
+		GetTimeZoneInformation(&TimeZoneInformation);
+		SystemTimeToTzSpecificLocalTime(&TimeZoneInformation, &SystemTime, &LocalTime);
 
-		  // print out the timestamp
-		  std::cout << LocalTime.wHour << ":" << LocalTime.wMinute << ":" << LocalTime.wSecond << '.' << LocalTime.wMilliseconds <<
-			   " den: " << LocalTime.wDay << '.' << LocalTime.wMonth << '.' << LocalTime.wYear << '\n';
+		// print out the timestamp
+		std::cout << LocalTime.wHour << ":" << LocalTime.wMinute << ":" << LocalTime.wSecond << '.' << LocalTime.wMilliseconds <<
+			" den: " << LocalTime.wDay << '.' << LocalTime.wMonth << '.' << LocalTime.wYear << '\n';
 
-		  // Size of Buffers in Byte
-		  std::cout << "SampleSize: " << pNotification->cbSampleSize << '\n';
+		// Size of Buffers in Byte
+		std::cout << "SampleSize: " << pNotification->cbSampleSize << '\n';
 
-		  // 32-Bit Variable (auch Zeiger), die beim AddNotification gesetzt wurde // (siehe main)
-		  std::cout << "hUser: " << hUser << '\n';
+		// 32-Bit Variable (auch Zeiger), die beim AddNotification gesetzt wurde // (siehe main)
+		std::cout << "hUser: " << hUser << '\n';
 
-		  // Print out the ADS-address of the sender
-		  printAmsNetId(*pAddr);
-	  }
+		// Print out the ADS-address of the sender
+		printAmsNetId(*pAddr);
+#endif
 
 	  // callback method of AdsVariable
 	  auto search = varNotifications_.find(hUser);
@@ -418,7 +431,6 @@ void PLC::test()
 }
 
 // static variables
-std::map<uint64_t, PLC*>	PLC::plcs_;
 std::map<uint32_t, AdsVariable*>	PLC::varNotifications_;
 
 

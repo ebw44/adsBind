@@ -1,5 +1,6 @@
 #include "variable.h"
 #include <assert.h>
+#include <algorithm>
 
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
 
@@ -70,6 +71,23 @@ long _writeValue(AmsAddr addr, unsigned long indexGroup, unsigned long indexOffs
 	return nErr;
 }
 
+AdsVariable::AdsVariable():
+	addr_(AmsAddr()),
+	name_(""),
+	type_(""),
+	comment_(""),
+	iGroup_(0),
+	iOffs_(0),
+	size_(0),
+	dataType_(0),
+	flags_(0),
+	handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	lastCallbackTimeStamp_(0)
+{
+	//std::cout << "AdsVariable default constructor" << std::endl;
+}
 
 AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEntry) :
 		addr_(addr),
@@ -87,6 +105,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, const PAdsSymbolEntry pAdsSymbolEn
 		lastCallbackTimeStamp_(0)
 {
 	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
 }
 
 
@@ -115,6 +134,7 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name) :
 	dataType_	= pAdsSymbolEntry->dataType;
 	flags_		= pAdsSymbolEntry->flags;
 	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
 }
 
 
@@ -136,10 +156,12 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 {
 // TODO: initialize everything else.
 	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
 }
 
 AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iGroup,
-						unsigned long iOffs, unsigned long size, uint32_t dataType, unsigned long flag, std::string type, std::string comment):
+						unsigned long iOffs, unsigned long size, uint32_t dataType, unsigned long flag, std::string type,
+						std::string comment):
 		addr_(addr),
 		name_(name),
 		type_(type),
@@ -155,18 +177,140 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 		lastCallbackTimeStamp_(0)
 {
 	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
+}
+
+AdsVariable::AdsVariable(const AmsAddr & addr, std::string name, unsigned long iGroup, 
+						unsigned long iOffs, unsigned long size, uint32_t dataType, unsigned long flag, std::string type, 
+						std::string comment, std::shared_ptr<std::map<std::string, DataType>> plcDataTypesPtr):
+addr_(addr),
+name_(name),
+type_(type),
+comment_(comment),
+iGroup_(iGroup),
+iOffs_(iOffs),
+size_(size),
+dataType_(dataType),
+flags_(flag),
+handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+lastCallbackTimeStamp_(0),
+plcDataTypesPtr_(plcDataTypesPtr)
+{
+	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
 }
 
 AdsVariable::~AdsVariable()
 {
 	long  	 		 nErr;
-
+		//std::cout << "AdsVariable::~AdsVariable for " << name_ << " , " << plcDataTypesPtr_.use_count() << std::endl;
 	unregisterCallback();
 	// release handle
 	if (handle_ != std::numeric_limits<unsigned long>::quiet_NaN()) {
 		nErr = AdsSyncWriteReq(&addr_, ADSIGRP_SYM_RELEASEHND, 0, sizeof(handle_), &handle_);
 		if (nErr) std::cerr << ErrorCodeToString(nErr) << '\n';
 	}
+}
+
+AdsVariable::AdsVariable(const AdsVariable & other):
+	addr_(other.addr_),
+	name_(other.name_),
+	type_(other.type_),
+	comment_(other.comment_),
+	iGroup_(other.iGroup_),
+	iOffs_(other.iOffs_),
+	size_(other.size_),
+	dataType_(other.dataType_),
+	flags_(other.flags_),
+	handle_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	hNotification_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	hUser_(std::numeric_limits<unsigned long>::quiet_NaN()),
+	lastCallbackTimeStamp_(0),
+	plcDataTypesPtr_(other.plcDataTypesPtr_)
+{
+	//std::cout << "AdsVariable::AdsVariable for " << other.name() << std::endl;
+	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
+}
+
+AdsVariable::AdsVariable(AdsVariable && other):
+	addr_(other.addr_),
+	name_(other.name_),
+	type_(other.type_),
+	comment_(other.comment_),
+	iGroup_(other.iGroup_),
+	iOffs_(other.iOffs_),
+	size_(other.size_),
+	dataType_(other.dataType_),
+	flags_(other.flags_),
+	handle_(other.handle_),
+	hNotification_(other.hNotification_),
+	hUser_(other.hUser_),
+	lastCallbackTimeStamp_(other.lastCallbackTimeStamp_),
+	plcDataTypesPtr_(std::move(other.plcDataTypesPtr_))
+{
+	//std::cout << "AdsVariable::AdsVariable move constructor for " << name_ << " , " << plcDataTypesPtr_.use_count() << std::endl;
+	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
+}
+
+AdsVariable & AdsVariable::operator=(const AdsVariable & other)
+{
+	AdsVariable tmp(other);
+	*this = std::move(tmp);
+	return *this;
+}
+
+AdsVariable & AdsVariable::operator=(AdsVariable && other)
+{
+	addr_ = other.addr_;
+	name_ = other.name_;
+	type_ = other.type_;
+	comment_ = other.comment_;
+	iGroup_ = other.iGroup_;
+	iOffs_ = other.iOffs_;
+	size_ = other.size_;
+	dataType_ = other.dataType_;
+	flags_ = other.flags_;
+	handle_ = other.handle_;
+	hNotification_ = other.hNotification_;
+	hUser_ = other.hUser_;
+	lastCallbackTimeStamp_ = other.lastCallbackTimeStamp_;
+	plcDataTypesPtr_ = other.plcDataTypesPtr_;
+	lastValueChar_.resize(size_);
+	valueCharBeforeLastCallback_.resize(size_);
+	return *this;
+}
+
+
+
+bool AdsVariable::isBaseType() const
+{
+	bool res = false;
+	if (type_.compare(0, 7, "ARRAY [") == 0) {
+		res = false;
+	}
+	else {
+		switch (dataType_) {
+		case AdsDataType::INT16:
+		case AdsDataType::INT32:
+		case AdsDataType::REAL32:
+		case AdsDataType::REAL64:
+		case AdsDataType::INT8:
+		case AdsDataType::UINT8:
+		case AdsDataType::UINT16:
+		case AdsDataType::UINT32:
+		case AdsDataType::INT64:
+		case AdsDataType::UINT64:
+		case AdsDataType::STRING:
+		case AdsDataType::BIT:
+			res = true;
+			break;
+		}
+	}
+	return res;
 }
 
 
@@ -185,31 +329,151 @@ void AdsVariable::updateValue()
 std::vector<AdsVariable> AdsVariable::children(const DataType &dataType) const
 {
 	std::vector<AdsVariable>	res;
-	for (size_t j = 0 ; j < dataType.nSubItems(); j++) {
+	for (size_t j = 0; j < dataType.nSubItems(); j++) {
 		DataType child = dataType.children(j);
 		auto childPostfix = child.name();
-		std::string childName = name_ ;
+		std::string childName = name_;
 		// Don't had a '.' if is an array index
 		if (childPostfix.compare(0, 1, "[") != 0) {
 			childName += '.';
 		}
 		childName += childPostfix;
-		res.emplace_back(addr_, childName, iGroup_, iOffs_+ child.offset(), child.size(),
-				child.dataType(), child.flags(), child.type(), child.comment());
-//#ifndef DEBUG
-//		auto adsVar = AdsVariable(addr_, childName);
-//		if (adsVar.offset() != res.back().offset() ) {
-//			std::cout << std::hex << iOffs_ << " / " << child.offset() << " / " << iOffs_+ child.offset()
-//					<< " / " << adsVar.offset() - res.back().offset() << " / " << res.back().offset() - adsVar.offset() << std::endl;
-//			std::cout << dataType.name() << " / " << dataType.type() << " / " << std::endl;
-//			std::cout << "from name  ";
-//			adsVar.printInfos();
-//			std::cout << "from type  ";
-//			res.back().printInfos();
-//		}
-//#endif	// DEBUG
+		res.emplace_back(addr_, childName, iGroup_, iOffs_ + child.offset(), child.size(),
+			child.dataType(), child.flags(), child.type(), child.comment());
+		//#ifndef DEBUG
+		//		auto adsVar = AdsVariable(addr_, childName);
+		//		if (adsVar.offset() != res.back().offset() ) {
+		//			std::cout << std::hex << iOffs_ << " / " << child.offset() << " / " << iOffs_+ child.offset()
+		//					<< " / " << adsVar.offset() - res.back().offset() << " / " << res.back().offset() - adsVar.offset() << std::endl;
+		//			std::cout << dataType.name() << " / " << dataType.type() << " / " << std::endl;
+		//			std::cout << "from name  ";
+		//			adsVar.printInfos();
+		//			std::cout << "from type  ";
+		//			res.back().printInfos();
+		//		}
+		//#endif	// DEBUG
 	}
-    return res;
+	return res;
+}
+
+
+void AdsVariable::setPlcDataTypes(std::shared_ptr<std::map<std::string, DataType>> plcDataTypesPtr)
+{
+	plcDataTypesPtr_ = plcDataTypesPtr;
+}
+
+void AdsVariable::createChildren(std::shared_ptr<std::map<std::string, DataType>> plcDataTypesPtr)
+{
+	setPlcDataTypes(plcDataTypesPtr);
+	createChildren();
+}
+
+void AdsVariable::createChildren()
+{
+	if (!isBaseType()) {
+		auto search = plcDataTypesPtr_->find(type_);
+		assert(search != plcDataTypesPtr_->end());
+		auto dataType = search->second;
+		children_.clear();
+		children_.reserve(dataType.nSubItems());
+		for (size_t j = 0; j < dataType.nSubItems(); ++j) {
+			DataType child = dataType.children(j);
+			auto childPostfix = child.name();
+			std::string childName = name_;
+			// Don't had a '.' if is an array index
+			if (childPostfix.compare(0, 1, "[") != 0) {
+				childName += '.';
+			}
+			childName += childPostfix;
+			children_.emplace_back(addr_, childName, iGroup_, iOffs_ + child.offset(), child.size(),
+				child.dataType(), child.flags(), child.type(), child.comment(), plcDataTypesPtr_);
+		}
+	}
+}
+
+
+const std::string AdsVariable::changes()
+{	
+	return std::to_string(lastCallbackTimeStamp_) + "," + computeChanges(lastValueChar_, valueCharBeforeLastCallback_, 0);
+}
+
+
+const std::string AdsVariable::computeChanges(std::vector<char> x, std::vector<char> y, size_t offset)
+{
+	std::string changes;
+	if (!std::equal(x.begin() + offset, x.begin() + offset + size_, y.begin() + offset)) {
+		if (isBaseType()) {
+			changes += name_ + " changed from " + valueAsString(y, offset) + " to " + valueAsString(x, offset) + ",";
+		}
+		else {
+			if (children_.size() == 0) {
+				if (plcDataTypesPtr_) {
+					createChildren();
+				}
+				else {
+					changes += name_ + " changed,";
+				}
+			}
+			for (size_t i = 0; i < children_.size(); i++) {
+				size_t	j0 = offset + children_[i].offset() - iOffs_;
+				changes += children_[i].computeChanges(x, y, j0);
+				// NB: we don't break if we find a difference just in case two children change at the same time.
+			}
+		}
+	}
+	return changes;
+}
+
+
+const std::string AdsVariable::valueAsString(std::vector<char> x, size_t offset) const
+{
+	std::string res;
+	switch (dataType_) {
+		case AdsDataType::INT16:
+			res += std::to_string(*((int16_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::INT32:
+			res += std::to_string(*((int32_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::REAL32:
+			res += std::to_string(*((float*)(x.data() + offset)));
+			break;
+		case AdsDataType::REAL64:
+			res += std::to_string(*((double*)(x.data() + offset)));
+			break;
+		case AdsDataType::INT8:
+			res += std::to_string(*((int8_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::UINT8:
+			res += std::to_string(*((uint8_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::UINT16:
+			res += std::to_string(*((uint16_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::UINT32:
+			res += std::to_string(*((uint32_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::INT64:
+			res += std::to_string(*((int64_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::UINT64:
+			res += std::to_string(*((uint64_t*)(x.data() + offset)));
+			break;
+		case AdsDataType::STRING:
+			res += "'";
+			res += (x.data() + offset);
+			res += "'";
+			break;
+		case AdsDataType::BIT:
+			if (*((bool*)(x.data() + offset))) {
+				res += "True";
+			}
+			else {
+				res += "False";
+			}
+			break;
+	}
+	return res;
 }
 
 
@@ -243,7 +507,7 @@ unsigned long AdsVariable::registerCallback(unsigned long cycleTime, unsigned lo
 
 //		nErr = plc_->registerVariableCallback(this, adsNotificationAttrib);
 		nErr = PLC::registerVariableCallback(this, adsNotificationAttrib);
-		std::cout << "Notification " << hNotification_ << " was created for '" << name_<< "'\n";
+		//std::cout << "Notification " << hNotification_ << " was created for '" << name_<< "'\n";
 		std::cout.flush();
 
 	}
@@ -259,33 +523,43 @@ unsigned long AdsVariable::unregisterCallback()
 	unsigned long           nErr = ADSERR_NOERR;
 
 	if (hNotification_ != std::numeric_limits<unsigned long>::quiet_NaN()) {
-//		nErr = plc_->unregisterVariableCallback(hUser_, hNotification_);
+		unsigned long		hNotification = hNotification_;
 		nErr = PLC::unregisterVariableCallback(hUser_, hNotification_);
+		//std::cout << "Notification " << hNotification << " was removed for '" << name_<< "'\n";
 	}
 	return nErr;
 }
 
 void AdsVariable::callback(AdsNotificationHeader* pNotification)
 {
-	std::cout << " for '" << name_ << "'\n";
+	//std::cout << " for '" << name_ << "'\n";
 	assert(pNotification->cbSampleSize == size_);
 	std::string value;
 	{
 	std::lock_guard<std::mutex> lock(valueMutex_);
+	if (lastCallbackTimeStamp_ == 0) {
+		valueCharBeforeLastCallback_.assign(pNotification->data, pNotification->data + size_);
+	}
 	lastValueChar_.assign(pNotification->data, pNotification->data + size_);
 	lastValue_ = std::string(lastValueChar_.data(), size_);
 	value = lastValue_;
 	lastCallbackTimeStamp_ = pNotification->nTimeStamp;
 	}
+	if (callbackFunctions_.size() > 0) {
+		for (size_t i = 0; i < callbackFunctions_.size(); i++) {
+			callbackFunctions_[i](this);
+		}
+	}
 #ifdef PYTHON
-	if (enablePythonCallback_ && (callbackFunctions_.size() > 0)) {
+	if (enablePythonCallback_ && (pyCallbackFunctions_.size() > 0)) {
 		py::gil_scoped_acquire acquire;
-		for (auto f : callbackFunctions_) {
+		for (auto f : pyCallbackFunctions_) {
 				f(value);
 		}
 		py::gil_scoped_release gil;
 	}
 #endif
+	valueCharBeforeLastCallback_.assign(pNotification->data, pNotification->data + size_);
 }
 
 void AdsVariable::printInfos() const
@@ -329,6 +603,7 @@ long AdsVariable::writeValue(py::bytes value)
 	return nErr;
 }
 
+
 // static variables
 bool				AdsVariable::enablePythonCallback_ = true;
 
@@ -357,7 +632,7 @@ void init_variable(py::module &m) {
 					variable.updateValue();
         		})
 //        .def("registerCallback", &AdsVariable::registerCallback, R"mydelimiter(
-//                Register a callback. To add a function to the callback, use 'addCallbackFunction'.
+//                Register a callback. To add a function to the callback, use 'addPyCallbackFunction'.
 //
 //                - **parameters**,
 //                    :param cycleTime: The ADS server checks whether the variable has changed after this time interval. The unit is 100 ns.
@@ -374,8 +649,8 @@ void init_variable(py::module &m) {
     				py::gil_scoped_release gil; // release GIL lock
     				return variable.unregisterCallback();
         		})
-        .def("addCallbackFunction", &AdsVariable::addCallbackFunction)
-        .def("removeAllCallbackFunctions", &AdsVariable::removeAllCallbackFunctions)
+        .def("addCallbackFunction", &AdsVariable::addPyCallbackFunction)
+        .def("removeAllCallbackFunctions", &AdsVariable::removeAllPyCallbackFunctions)
         .def_static("enablePythonCallback", &AdsVariable::enablePythonCallback)
         .def_static("disablePythonCallback", &AdsVariable::disablePythonCallback)
         .def("lastValueAsByteArray", &AdsVariable::lastValueAsByteArray)

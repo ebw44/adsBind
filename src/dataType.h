@@ -13,6 +13,23 @@
 namespace py = pybind11;
 #endif
 
+enum class AdsDataType : unsigned long
+{
+	UNDEFINED = 0,
+	INT16 = 2,				// INT
+	INT32 = 3,				// DINT
+	REAL32 = 4,				// REAL			
+	REAL64 = 5,				// LREAL
+	INT8 = 16,				// SINT
+	UINT8 = 17,				// BYTE, USINT
+	UINT16 = 18,			// UINT, WORD
+	UINT32 = 19,			// UDINT
+	INT64 = 20,				// LINT
+	UINT64 = 21,			// ULINT
+	STRING = 30,			// STRING
+	BIT = 33,				// BOOL, BIT
+};
+
 class DataType
 {
 public:

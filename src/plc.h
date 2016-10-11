@@ -24,6 +24,8 @@ public:
 	PLC(const std::array<uint8_t, 6>  &address, unsigned short port);
 	PLC(unsigned short port);
 	~PLC();
+	PLC(const PLC& that);
+	PLC& operator=(const PLC& that);
 
 	std::tuple<unsigned short, unsigned short> status() { updateStatus();
 								return std::make_tuple(adsState_, deviceState_); }
@@ -34,7 +36,7 @@ public:
 	AmsAddr						addr() 				const   { return addr_; }
 	std::array<uint8_t, 6>      AmsNetId() 			const;
 	unsigned short           	AmsPort() 			const 	{ return addr_.port; }
-	const std::map<std::string, DataType> dataTypes() const { return dataTypes_; }
+	const std::map<std::string, DataType> &dataTypes() const { return dataTypes_; }
 
 	long						run() ;
 	long						stop() ;
@@ -55,14 +57,12 @@ public:
 #endif
 
 private:
-	static std::map<uint64_t, PLC*>	plcs_;
 	static std::map<uint32_t, AdsVariable*>	varNotifications_;	 // Variable notifications map
 
 	void        				updateStatus();
 
 
 	AmsAddr                     	addr_;
-	uint64_t						addrHash_;
 	unsigned short                  adsState_;
 	unsigned short                  deviceState_;
 	long							lastStatusError_;
