@@ -235,7 +235,7 @@ long PLC::queryVariablesDeclaration()
     dataTypes_.clear();
     for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nDatatypes; uiIndex++)
     {
-    	dataTypes_[PADSDATATYPENAME(pAdsDatatypeEntry)] = DataType(pAdsDatatypeEntry);
+    	dataTypes_.insert(std::map< std::string, DataType >::value_type(PADSDATATYPENAME(pAdsDatatypeEntry), DataType(pAdsDatatypeEntry)));
     	pAdsDatatypeEntry = PADSNEXTDATATYPEENTRY(pAdsDatatypeEntry);
 
 	}
