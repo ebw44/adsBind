@@ -233,12 +233,50 @@ long PLC::queryVariablesDeclaration()
     // create dataTypes
     pAdsDatatypeEntry = (PAdsDatatypeEntry)dataTypeChar_.data();
     dataTypes_.clear();
-    for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nDatatypes; uiIndex++)
-    {
-    	dataTypes_.insert(std::map< std::string, DataType >::value_type(PADSDATATYPENAME(pAdsDatatypeEntry), DataType(pAdsDatatypeEntry)));
-    	pAdsDatatypeEntry = PADSNEXTDATATYPEENTRY(pAdsDatatypeEntry);
-
+	for (uint16_t uiIndex = 0; uiIndex < tAdsSymbolUploadInfo.nDatatypes; uiIndex++)
+	{
+		dataTypes_.insert(std::map< std::string, DataType >::value_type(PADSDATATYPENAME(pAdsDatatypeEntry), DataType(pAdsDatatypeEntry)));
+		pAdsDatatypeEntry = PADSNEXTDATATYPEENTRY(pAdsDatatypeEntry);
 	}
+
+	 //fix type with children of size 0
+	for (auto& iter : dataTypes_) {
+		//DataType dt = iter.second;
+		for (size_t i = 0; i < iter.second.nSubItems(); i++) {
+			DataType dtChild = iter.second.children(i);
+			if (dtChild.size() == 0) {
+				auto search = dataTypes_.find(dtChild.type());
+				if (search != dataTypes_.end()) {
+					if (iter.second.name().compare(0, 5, "ARRAY") == 0) {
+						DataType dtChildCorrect = search->second;
+						std::cout << "Fixing children of size 0 for '" << iter.second.name() << "'" << std::endl;
+						uint32_t offset = 0;
+						uint32_t size = dtChildCorrect.size();
+						for (size_t j = 0; j < iter.second.nSubItems(); j++) {
+							iter.second.setChildSize(j, size);
+							iter.second.setChildOffset(j, offset);
+							offset += size;
+						}
+						iter.second.setSize(offset);
+						break;
+					}
+					if (iter.second.name().compare(0, 9, "REFERENCE") == 0) {
+						std::cout << "Not fixing reference '" << dtChild.type() << "' of size 0 for '" << iter.second.name() << "'" << std::endl;
+						break;
+					}
+					else {
+						std::cout << "Cannot fix child '" << dtChild.type() << "' of size 0 for non ARRAY '" << iter.second.name() << "'" << std::endl;
+						break;
+					}
+				}
+				else {
+					std::cout << "Cannot find datatype for child '" << dtChild.type() << "' of size 0 in '" << iter.second.name() << "'" << std::endl;
+					break;
+				}
+			}
+		}
+	}
+
 
     return nErr;
 }

@@ -49,6 +49,9 @@ public:
 	size_t   			   nSubItems()         const { return children_.size(); }
 	const DataType&        children(size_t i)    const;
 
+	void				   setSize(uint32_t size) { size_ = size; }
+	void				   setChildSize(size_t i, uint32_t size) { children_[i].size_ = size; }
+	void				   setChildOffset(size_t i, uint32_t offset) { children_[i].offs_ = offset; }
 
 private:
     std::string				name_;
