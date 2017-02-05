@@ -55,7 +55,7 @@ class AdsVariable {
 		unsigned	long	   handle()  	 	   const { return handle_; }
 		unsigned	long	   &hNotification()    		 { return hNotification_; }
 		void				   setUserHandle(uint32_t hUser)   		 { hUser_ = hUser; }
-
+		std::string    	       value();
 
         unsigned long			registerCallback(unsigned long cycleTime, unsigned long maxDelay);
         unsigned long			unregisterCallback();

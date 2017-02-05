@@ -584,6 +584,18 @@ AmsAddr AdsVariable::addr()
 }
 
 
+std::string AdsVariable::value()
+{
+	std::lock_guard<std::mutex> lock(valueMutex_);
+	if (getValue(addr_, iGroup_, iOffs_, size_, lastValueChar_.data())) {	// use index
+																			//	if (getValue(addr_, name_, size_, lastValueChar_.data())) {				// use name
+		std::cerr << "\twhen getting the value of " << name_ << std::endl;
+		// TODO: Should we do something with the value
+	}
+	lastValue_ = std::string(lastValueChar_.data(), size_);
+	return lastValue_;
+}
+
 #ifdef PYTHON
 
 py::bytes AdsVariable::valueAsByteArray()
