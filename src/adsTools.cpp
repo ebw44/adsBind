@@ -108,3 +108,38 @@ std::string ErrorCodeToString(size_t nErr)
 	res += "\n";
 	return res;
 }
+
+
+static unsigned int _parseDecimal(const char** pchCursor)
+{
+	unsigned int nVal = 0;
+	char chNow;
+	while (chNow = **pchCursor, chNow >= '0' && chNow <= '9')
+	{
+		//shift digit in
+		nVal *= 10;
+		nVal += chNow - '0';
+
+		++*pchCursor;
+	}
+	return nVal;
+}
+
+AmsAddr parseAmsAddr(const char* pchar) {
+	AmsAddr addr;
+	for (size_t i = 0; i < 7; i++) {
+		unsigned int nVal;
+		nVal = _parseDecimal(&pchar);
+		if (nVal == 0) {
+			throw std::runtime_error("Bad format for AmsNetId");
+		}
+		if (i == 6) {
+			addr.port = nVal;
+		}
+		else {
+			addr.netId.b[i] = nVal;
+			pchar++;
+		}
+	}
+	return addr;
+}

@@ -22,6 +22,9 @@ namespace py = pybind11;
 class PLC
 {
 public:
+	static AmsAddr getAmsAddr(int argc, char *argv[]);
+
+	PLC(AmsAddr addr);
 	PLC(const std::array<uint8_t, 6>  &address, unsigned short port);
 	PLC(unsigned short port);
 	~PLC();

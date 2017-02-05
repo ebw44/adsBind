@@ -9,3 +9,6 @@
 void printAmsNetId(const AmsAddr &addr);
 // ADS Return Code
 std::string ErrorCodeToString(size_t nErr);
+
+static unsigned int _parseDecimal(const char** pchCursor);
+AmsAddr parseAmsAddr(const char* pchar);

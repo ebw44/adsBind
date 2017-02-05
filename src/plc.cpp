@@ -92,6 +92,37 @@ long _status(AmsAddr addr, unsigned short &adsState, unsigned short &deviceState
 	return nErr;
 }
 
+AmsAddr PLC::getAmsAddr(int argc, char * argv[])
+{
+	AmsAddr addr;
+	for (size_t i = 0; i < 6; i++) {
+		addr.netId.b[i] = 0;
+	}
+	addr.port = 851;
+	if (argc > 1) {
+		addr = parseAmsAddr(argv[1]);
+	}
+	return addr;
+}
+
+PLC::PLC(AmsAddr addr):
+	addr_(addr),
+	adsState_(6),
+	deviceState_(0),
+	lastStatusError_(0)
+{
+	long  	 		 nPort;
+	// Open communication port on the ADS router
+	nPort = AdsPortOpen();
+
+	if (addr_.netId.b[0] == 0) {
+		long                    nErr;
+		nErr = AdsGetLocalAddress(&addr_);
+		addr_.port = 851;
+	}
+	// TODO: Use AdsPortOpenEx(). It require to update AdsVariable to use xxxEx functions
+	//	nPort = AdsPortOpenEx();
+}
 
 PLC::PLC(const std::array<uint8_t, 6>  &address, unsigned short port):
 		addr_(_getAmsAddr(address, port)),
