@@ -154,7 +154,10 @@ AdsVariable::AdsVariable(const AmsAddr &addr, std::string name,	unsigned long iG
 		hUser_(0),
 		lastCallbackTimeStamp_(0)
 {
-// TODO: initialize everything else.
+	type_ = std::string("");
+	comment_ = std::string("");
+	dataType_ = 0;
+	flags_ = 0;
 	lastValueChar_.resize(size_);
 	valueCharBeforeLastCallback_.resize(size_);
 }
