@@ -1,0 +1,10 @@
+[project]
+name = "adsbind"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pybind11>=3.0.1",
+    "setuptools>=80.9.0",
+]
