@@ -10,6 +10,15 @@
 // ADS headers
 #include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
 
+// Some ADSSYMBOLFLAG were removed from TcAdsDef, adding the values from Beckhoff's official repository to keep compatibility
+// https://github.com/Beckhoff/ADS/blob/d6b2a895330bcb6e541ee662cec091bede287d4b/AdsLib/standalone/AdsDef.h#L432
+#ifndef ADSSYMBOLFLAG_REFERENCETO
+#define ADSSYMBOLFLAG_REFERENCETO ((uint32_t)(1 << 2))
+#endif
+#ifndef ADSSYMBOLFLAG_READONLY
+#define ADSSYMBOLFLAG_READONLY ((uint32_t)(1 << 5))
+#endif
+
 // pybind11 for python binding
 #ifdef PYTHON
 #include <pybind11/pybind11.h>
@@ -67,7 +76,7 @@ class AdsVariable {
 		void					createChildren(std::shared_ptr<std::map<std::string, DataType>> plcDataTypesPtr);
     	void					printInfos() const;
     	AmsAddr					addr();
-        
+
 		void					addCallbackFunction(std::function<int(AdsVariable * const)> func) { callbackFunctions_.push_back(func); }
 		const std::string	    changes();
 

@@ -5,6 +5,17 @@
 
 #include "adsTools.h"
 #include "C:\sdk\TcAdsDll\Include\TcAdsApi.h"
+#include "C:\sdk\TcAdsDll\Include\TcAdsDef.h"
+
+// Some ADSSYMBOLFLAG were removed from TcAdsDef, adding the values from Beckhoff's official repository to keep compatibility
+// https://github.com/Beckhoff/ADS/blob/d6b2a895330bcb6e541ee662cec091bede287d4b/AdsLib/standalone/AdsDef.h#L63
+#ifndef ADSIGRP_SYM_UPLOADINFO2
+#define ADSIGRP_SYM_UPLOADINFO2 0xF00F
+#endif
+#ifndef ADSIGRP_SYM_DT_UPLOAD
+#define ADSIGRP_SYM_DT_UPLOAD 0xF00E
+#endif
+
 
 
 #define	PADSNEXTDATATYPEENTRY(pEntry)	(*((unsigned long*)(((char*)pEntry)+((PAdsDatatypeEntry)pEntry)->entryLength)) \
@@ -221,7 +232,7 @@ long PLC::queryVariablesDeclaration()
 //	assert(false);
 	long                  nErr;
 	PAmsAddr              pAddr = &addr_;
-	AdsSymbolUploadInfo2  tAdsSymbolUploadInfo;
+	AdsSymbolUploadInfo  tAdsSymbolUploadInfo;
 	PAdsSymbolEntry       pAdsSymbolEntry;
 	PAdsDatatypeEntry	  pAdsDatatypeEntry;
 
